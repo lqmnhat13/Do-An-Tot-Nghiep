@@ -48,7 +48,7 @@ python evaluation/benchmarks/eval_guardrail_cases.py --cases evaluation/benchmar
 python evaluation/benchmarks/cham_doc_lap.py tao-phieu|kappa ...   # docs/thu_nghiem_nguoi_dung/ for the user study
 ```
 
-Reviewer responses and paper-side fixes live in `docs/phan_bien/`.
+Reviewer responses and paper-side fixes live in `docs/phan_bien/`. After every evaluation/app run on the Mac, save numbers + figures under `evaluation/results/real_data/<date>/` (figures via `evaluation/benchmarks/ve_bieu_do_ket_qua.py`), add a dated section on top of `evaluation/BAO_CAO_TONG_HOP_KET_QUA.md` (the teammate edits the thesis from it; never delete older sections), then commit and push.
 
 Runtime is offline by default: `src/runtime/model_loading.py` treats `SECOND_EYE_OFFLINE` as `1` unless set otherwise, so every Hugging Face `from_pretrained` call must go through `pretrained_kwargs()` (→ `local_files_only` and `cache_dir=models/weights/huggingface`; EasyOCR uses `models/weights/easyocr`, so every model lives under `models/weights/`). Only download scripts call `enable_model_downloads()`.
 

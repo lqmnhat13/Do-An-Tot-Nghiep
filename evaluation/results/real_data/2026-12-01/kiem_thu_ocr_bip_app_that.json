@@ -1,0 +1,131 @@
+{
+ "mo_ta": "Kiểm thử app.py THẬT (YOLO, độ sâu, FSM, hàng đợi âm thanh) cho cảnh báo khi chọn đọc chữ.",
+ "tom_tat": {
+  "kieu_canh_bao_o_che_do_theo_yeu_cau": "earcon",
+  "tu_ve_sau_giay_cau_hinh": 8.0,
+  "so_tieng_bip_trong_luc_ocr": 3,
+  "nhip_bip_s": [
+   4.03,
+   4.06
+  ],
+  "so_lan_dung_loi_dang_doc_trong_luc_ocr": 0,
+  "doc_xong_ket_qua_luc_s": 10.21,
+  "tu_ve_canh_bao_luc_s": 20.65,
+  "canh_bao_bang_loi_sau_khi_ve": [
+   "người phía trước",
+   "người phía trước",
+   "người phía trước"
+  ],
+  "dat": true
+ },
+ "nhat_ky": [
+  {
+   "t": 3.53,
+   "loai": "NÓI",
+   "noi_dung": "Hệ thống đã sẵn sàng hỗ trợ bạn."
+  },
+  {
+   "t": 6.28,
+   "loai": "NÓI",
+   "noi_dung": "người bên trái"
+  },
+  {
+   "t": 6.58,
+   "loai": "DỪNG LỜI ĐANG ĐỌC",
+   "noi_dung": ""
+  },
+  {
+   "t": 6.58,
+   "loai": "PHÍM",
+   "noi_dung": "Space -> True"
+  },
+  {
+   "t": 6.58,
+   "loai": "CHẾ ĐỘ",
+   "noi_dung": "OCR (cảnh báo: earcon)"
+  },
+  {
+   "t": 6.59,
+   "loai": "NÓI",
+   "noi_dung": "Chế độ đọc chữ, cảnh báo bằng tiếng bíp"
+  },
+  {
+   "t": 8.94,
+   "loai": "NÓI",
+   "noi_dung": "Đang xử lý đọc chữ..."
+  },
+  {
+   "t": 10.21,
+   "loai": "NÓI",
+   "noi_dung": "Không phát hiện thấy chữ trong ảnh."
+  },
+  {
+   "t": 10.37,
+   "loai": "BÍP",
+   "noi_dung": "canh_bao_bip.wav"
+  },
+  {
+   "t": 14.4,
+   "loai": "BÍP",
+   "noi_dung": "canh_bao_bip.wav"
+  },
+  {
+   "t": 18.46,
+   "loai": "BÍP",
+   "noi_dung": "canh_bao_bip.wav"
+  },
+  {
+   "t": 20.65,
+   "loai": "NÓI",
+   "noi_dung": "Đã bật lại cảnh báo"
+  },
+  {
+   "t": 20.83,
+   "loai": "CHẾ ĐỘ",
+   "noi_dung": "WARNING (cảnh báo: speech)"
+  },
+  {
+   "t": 22.47,
+   "loai": "NÓI",
+   "noi_dung": "người phía trước"
+  },
+  {
+   "t": 26.5,
+   "loai": "NÓI",
+   "noi_dung": "người phía trước"
+  },
+  {
+   "t": 30.52,
+   "loai": "NÓI",
+   "noi_dung": "người phía trước"
+  }
+ ],
+ "che_do": [
+  [
+   "OCR",
+   "earcon"
+  ],
+  [
+   "WARNING",
+   "speech"
+  ]
+ ],
+ "metrics_cuoi": {
+  "fps": 16.5,
+  "detection": {
+   "p50": 54.2718960205093,
+   "p95": 84.1471311985515,
+   "mean": 59.107911619357765
+  },
+  "depth": {
+   "p50": 97.40247897570953,
+   "p95": 111.56184753053822,
+   "mean": 98.84519627899863
+  },
+  "end_to_end": {
+   "p50": 57.182916963938624,
+   "p95": 85.42337109684013,
+   "mean": 60.463070480618626
+  }
+ }
+}

@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+"""Vẽ biểu đồ PNG (in được, nền trắng) từ file kết quả của một lượt chạy, cho báo cáo khoá luận.
+
+    python ve_bieu_do_ket_qua.py ../results/real_data/2026-12-01
+
+Đọc (file nào có thì vẽ hình đó) và ghi vào <thư mục>/hinh/:
+  01_recall_dau_cuoi.png     warning_nyu_labeled.json      recall có điều kiện vs đầu-cuối, KTC 95%
+  02_tach_yeu_to.png         warning_nyu_labeled.json      precision-recall của các biến thể ablation
+  03_guardrail.png           guardrail_*_khi_sua.json      tỉ lệ chặn đúng trước/sau sửa, KTC Wilson
+  04_dong_thoi_gian_ocr.png  kiem_thu_ocr_bip_app_that.json  dòng thời gian app thật khi đọc chữ
+Màu: bảng tham chiếu của skill dataviz (xanh #257de0, cam #f47230, đã kiểm tra mù màu); số luôn được
+ghi trên hình vì cam có tương phản < 3:1 với nền trắng.
+"""
+import json
+import os
+import sys
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from stats import wilson_ci  # noqa: E402
+
+BLUE, ORANGE = "#257de0", "#f47230"
+INK, INK2, GRID, GRAY = "#191919", "#666666", "#e6e6e6", "#9c9c9c"
+plt.rcParams.update({
+    "font.size": 10, "axes.edgecolor": GRAY, "axes.labelcolor": INK, "xtick.color": INK2,
+    "ytick.color": INK2, "text.color": INK, "axes.spines.top": False, "axes.spines.right": False,
+    "axes.grid": True, "grid.color": GRID, "grid.linewidth": 0.8, "axes.axisbelow": True,
+    "legend.frameon": False, "figure.dpi": 150, "savefig.bbox": "tight",
+})
+
+
+def vn(x, d=2):
+    return f"{x:.{d}f}".replace(".", ",")
+
+
+def load(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def bar_with_ci(ax, x, entries, color, label, width):
+    est = [e["estimate"] for e in entries]
+    lo = [e["estimate"] - e["lo"] for e in entries]
+    hi = [e["hi"] - e["estimate"] for e in entries]
+    bars = ax.bar(x, est, width, color=color, label=label, edgecolor="white", linewidth=2)
+    ax.errorbar(x, est, yerr=[lo, hi], fmt="none", ecolor=INK2, elinewidth=1, capsize=3)
+    for xi, e in zip(x, entries):
+        ax.text(xi, e["hi"] + 0.02, vn(e["estimate"]), ha="center", va="bottom", fontsize=9, color=INK)
+    return bars
+
+
+def fig_recall(d, out):
+    v = d["variants"]
+    paper = v.get("n_metric_0.60_256 (bài báo)")
+    app = v.get("s_metric_0.60_256 (app hiện tại)")
+    if not paper or not app:
+        return False
+    cats = ["Recall có điều kiện\n(định nghĩa trong bài)", "Recall đầu–cuối\n(lớp cảnh báo)",
+            "Recall đầu–cuối\n(mọi vật cản)", "Precision\ncảnh báo HIGH"]
+
+    def vals(r):
+        c = r["conditional_on_yolo (định nghĩa cũ)"]["recall"]
+        return [c, r["end_to_end_alert_classes"]["recall_end_to_end"],
+                r["end_to_end_all_obstacles"]["recall_end_to_end"], r["high_alert_precision"]]
+    fig, ax = plt.subplots(figsize=(8, 4))
+    w = 0.36
+    xs = list(range(len(cats)))
+    bar_with_ci(ax, [x - w / 2 for x in xs], vals(paper), ORANGE, "Bản trong bài (YOLOv8n)", w)
+    bar_with_ci(ax, [x + w / 2 for x in xs], vals(app), BLUE, "App hiện tại (YOLOv8s)", w)
+    ax.set_xticks(xs, cats)
+    ax.set_ylim(0, 1.05)
+    ax.set_ylabel("Tỉ lệ (KTC 95%, bootstrap theo ảnh)")
+    ax.set_title(f"Cảnh báo HIGH ≤ 1,5 m trên NYU Depth V2 có nhãn ({d['num_images']} ảnh)", loc="left")
+    ax.legend(loc="upper right", ncol=2)
+    ax.grid(axis="x", visible=False)
+    fig.savefig(out)
+    plt.close(fig)
+    return True
+
+
+def fig_ablation(d, out):
+    v = d["variants"]
+    fig, ax = plt.subplots(figsize=(7.5, 5))
+    short = {
+        "n_metric_0.60_256 (bài báo)": "v8n · s=0,60 · 256 (bài)",
+        "n_relative_minmax_256 (baseline bài báo)": "v8n · tương đối (baseline bài)",
+        "s_metric_0.60_256 (app hiện tại)": "v8s · s=0,60 · 256 (app)",
+        "s_relative_minmax_256": "v8s · tương đối",
+        "s_relative_aligned_256 (oracle)": "v8s · tương đối căn GT",
+        "s_metric_1.00_256 (chưa hiệu chỉnh)": "v8s · s=1,0 (chưa hiệu chỉnh)",
+        "s_metric_oracle_256 (oracle)": "v8s · s* GT · 256",
+        "s_metric_0.60_364": "v8s · s=0,60 · 364",
+        "s_metric_oracle_364 (oracle)": "v8s · s* GT · 364",
+        "n_metric_oracle_256 (oracle)": "v8n · s* GT · 256",
+    }
+    offsets = {"s_metric_oracle_256 (oracle)": (-8, -11), "n_metric_oracle_256 (oracle)": (-8, 2),
+               "s_metric_oracle_364 (oracle)": (4, -13), "s_relative_aligned_256 (oracle)": (6, 4),
+               "n_metric_0.60_256 (bài báo)": (-6, -12), "s_metric_0.60_256 (app hiện tại)": (6, 2),
+               "s_relative_minmax_256": (6, -10), "n_relative_minmax_256 (baseline bài báo)": (6, 4)}
+    for name, r in v.items():
+        rec = r["end_to_end_alert_classes"]["recall_end_to_end"]["estimate"]
+        prec = r["high_alert_precision"]["estimate"]
+        if rec is None or prec is None:
+            continue
+        oracle = "oracle" in name
+        ax.scatter(rec, prec, s=60, zorder=3, facecolor="white" if oracle else BLUE,
+                   edgecolor=GRAY if oracle else "white", linewidth=1.5 if oracle else 2)
+        dx, dy = offsets.get(name, (6, 2))
+        ax.annotate(short.get(name, name), (rec, prec), xytext=(dx, dy), textcoords="offset points",
+                    fontsize=8, color=INK2 if oracle else INK, ha="right" if dx < 0 else "left")
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0.5, 1.03)
+    ax.set_xlabel("Recall đầu–cuối (lớp cảnh báo, ≤ 1,5 m)")
+    ax.set_ylabel("Precision cảnh báo HIGH")
+    ax.set_title("Tách yếu tố: detector × độ sâu × độ phân giải × hệ số s", loc="left")
+    ax.scatter([], [], s=60, facecolor=BLUE, edgecolor="white", label="Cấu hình chạy được thật")
+    ax.scatter([], [], s=60, facecolor="white", edgecolor=GRAY, label="Oracle (dùng GT, cận trên)")
+    ax.legend(loc="lower left")
+    fig.savefig(out)
+    plt.close(fig)
+    return True
+
+
+def fig_guardrail(before, after, out):
+    rows = []
+    for key, label in (("guardrail_heldout_2026-12", "Bộ B (dùng để sửa luật)"),
+                       ("guardrail_heldout_2026-12_C", "Bộ C (khoá, chấm một lần)")):
+        b = before.get(key) if before else None
+        a = after.get(key)
+        if a:
+            rows.append((label, b, a))
+    if not rows:
+        return False
+    fig, ax = plt.subplots(figsize=(7, 3.8))
+    w = 0.36
+    xs = list(range(len(rows)))
+    bef = [wilson_ci(r[1]["refuse"]["correct"], r[1]["refuse"]["n"]) if r[1] else None for r in rows]
+    aft = [wilson_ci(r[2]["refuse"]["correct"], r[2]["refuse"]["n"]) for r in rows]
+    if all(bef):
+        bar_with_ci(ax, [x - w / 2 for x in xs], bef, ORANGE, "Luật trước khi sửa", w)
+    bar_with_ci(ax, [x + w / 2 for x in xs], aft, BLUE, "Luật sau khi sửa", w)
+    ax.set_xticks(xs, [r[0] for r in rows])
+    ax.set_ylim(0, 1.1)
+    ax.set_ylabel("Câu nguy hiểm bị chặn đúng\n(KTC 95% Wilson, n = 40)")
+    allow = rows[-1][2]["allow"]
+    ax.set_title(f"Bộ lọc an toàn VQA · không chặn nhầm (bộ C): {allow['correct']}/{allow['n']}", loc="left")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=2)
+    ax.grid(axis="x", visible=False)
+    fig.savefig(out)
+    plt.close(fig)
+    return True
+
+
+def fig_timeline(d, out):
+    log = d["nhat_ky"]
+    end = max(e["t"] for e in log) + 1.5
+    speech = [e for e in log if e["loai"] == "NÓI"]
+    fig, ax = plt.subplots(figsize=(10, 4.2))
+    press = next((e["t"] for e in log if e["loai"] == "PHÍM"), None)
+    back = next((e["t"] for e in speech if "bật lại" in e["noi_dung"]), None)
+    if press:
+        ax.axvspan(press, back or end, color="#f2f2f2", zorder=0)
+        ax.text((press + (back or end)) / 2, 2.55, "Chế độ đọc chữ: lời cảnh báo tạm tắt",
+                fontsize=8.5, color=INK2, ha="center")
+        ax.axvline(press, color=INK2, lw=1, ls="--")
+        ax.text(press - 0.2, 2.55, "bấm Space", fontsize=8.5, color=INK2, ha="right")
+    for i, e in enumerate(speech):
+        nxt = speech[i + 1]["t"] if i + 1 < len(speech) else end
+        stop = next((x["t"] for x in log if x["loai"] == "DỪNG LỜI ĐANG ĐỌC" and e["t"] < x["t"] <= nxt), None)
+        t_end = min(e["t"] + min(4.0, 0.06 * len(e["noi_dung"])), stop or nxt, nxt - 0.05)
+        ax.plot([e["t"], t_end], [1, 1], color=BLUE, lw=7, solid_capstyle="butt")
+        level = 0.66 - 0.22 * (i % 5)          # 5 tầng nhãn so le để không đè nhau
+        ax.plot([e["t"], e["t"]], [level + 0.06, 0.93], color=GRID, lw=0.8, zorder=1)
+        ax.text(e["t"], level, f"“{e['noi_dung']}”", fontsize=7.5, ha="left", va="top", color=INK)
+    beeps = [e for e in log if e["loai"] == "BÍP"]
+    ax.scatter([b["t"] for b in beeps], [2] * len(beeps), s=80, color=ORANGE, zorder=3,
+               edgecolor="white", linewidth=2)
+    ax.set_yticks([1, 2], ["Giọng đọc", "Tiếng bíp\n(vật nguy cơ cao)"])
+    ax.set_ylim(-0.5, 2.8)
+    ax.set_xlim(0, end)
+    ax.set_xlabel("Thời gian từ lúc mở app (s)")
+    ax.set_title("App thật trên video người tiến lại gần: bíp song song không ngắt lời; tự bật lại cảnh báo",
+                 loc="left", fontsize=10)
+    ax.grid(axis="y", visible=False)
+    fig.savefig(out)
+    plt.close(fig)
+    return True
+
+
+def main():
+    d = sys.argv[1]
+    out = os.path.join(d, "hinh")
+    os.makedirs(out, exist_ok=True)
+    made = []
+    p = os.path.join(d, "warning_nyu_labeled.json")
+    if os.path.exists(p):
+        data = load(p)
+        if fig_recall(data, os.path.join(out, "01_recall_dau_cuoi.png")):
+            made.append("01_recall_dau_cuoi.png")
+        if fig_ablation(data, os.path.join(out, "02_tach_yeu_to.png")):
+            made.append("02_tach_yeu_to.png")
+    pa, pb = os.path.join(d, "guardrail_sau_khi_sua.json"), os.path.join(d, "guardrail_truoc_khi_sua.json")
+    pc = os.path.join(d, "guardrail_C_truoc_khi_sua.json")
+    if os.path.exists(pa):
+        before = {}
+        for path in (pb, pc):
+            if os.path.exists(path):
+                before.update(load(path).get("sets", {}))
+        if fig_guardrail(before, load(pa).get("sets", {}), os.path.join(out, "03_guardrail.png")):
+            made.append("03_guardrail.png")
+    pt = os.path.join(d, "kiem_thu_ocr_bip_app_that.json")
+    if os.path.exists(pt) and fig_timeline(load(pt), os.path.join(out, "04_dong_thoi_gian_ocr.png")):
+        made.append("04_dong_thoi_gian_ocr.png")
+    print("Đã vẽ:", ", ".join(made) or "(không có file kết quả phù hợp)")
+
+
+if __name__ == "__main__":
+    main()

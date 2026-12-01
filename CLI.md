@@ -141,6 +141,8 @@ Tạo ảnh HUD giả lập trong `artifacts/hud_demo/` (6 trạng thái, gồm 
 | `python evaluation/benchmarks/add_confidence_intervals.py DIR [--md bang.md]` | Khoảng tin cậy 95% (bootstrap theo ảnh/khối thời gian, Wilson) từ file kết quả có sẵn |
 | `python evaluation/benchmarks/eval_warning_nyu_labeled.py --mat ... --splits ... [--variants all]` | Recall cảnh báo HIGH đầu-cuối trên NYU có nhãn vật + bảng ablation (detector × độ sâu × độ phân giải × hệ số). Cần `h5py` (`setup_data.sh` cài vào `WORKDIR/pyfix`) |
 | `python evaluation/benchmarks/eval_guardrail_cases.py --cases guardrail_heldout_2026-12_C.json` | Guardrail trên bộ câu giữ riêng (bộ C khoá, không chỉnh luật theo bộ này) |
+| `python scripts/kiem_thu_canh_bao_theo_che_do.py --out evaluation/results/real_data/<ngày>/kiem_thu_ocr_bip_app_that.json` | App thật trên video tổng hợp "người lại gần": bấm Space, ghi giọng đọc/tiếng bíp/chế độ theo thời gian, kiểm tra bíp không ngắt lời và tự về Cảnh báo |
+| `python evaluation/benchmarks/ve_bieu_do_ket_qua.py evaluation/results/real_data/<ngày>` | Vẽ biểu đồ PNG cho báo cáo vào `<ngày>/hinh/` từ các file kết quả có trong thư mục |
 | `python evaluation/benchmarks/cham_doc_lap.py tao-phieu --vizwiz ... --out phieu.csv` rồi `kappa --nguoi-1 ... --nguoi-2 phieu.csv --out ...` | Phiếu chấm mù cho người chấm thứ hai và Cohen's kappa |
 
 ## Lệnh chạy test
