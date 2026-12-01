@@ -1,0 +1,855 @@
+{
+  "depth_warning_nyu.json": {
+    "_note": "Bootstrap theo ảnh trên các ảnh có ít nhất một vật alert_classes trong hành lang (517 ảnh); ảnh không có vật không góp số đếm nào nên không đổi kết quả.",
+    "gt<= 1.0m/all": {
+      "counts": {
+        "tp": 45,
+        "fp": 201,
+        "fn": 3
+      },
+      "n_clusters": 517,
+      "n_boot": 2000,
+      "method": "cluster_bootstrap_percentile",
+      "alpha": 0.05,
+      "seed": 0,
+      "precision": {
+        "estimate": 0.18292682926829268,
+        "lo": 0.13247716894977168,
+        "hi": 0.23616915529620408,
+        "valid_resamples": 2000
+      },
+      "recall": {
+        "estimate": 0.9375,
+        "lo": 0.8536585365853658,
+        "hi": 1.0,
+        "valid_resamples": 2000
+      }
+    },
+    "gt<= 1.0m/heldout": {
+      "counts": {
+        "tp": 21,
+        "fp": 100,
+        "fn": 2
+      },
+      "n_clusters": 258,
+      "n_boot": 2000,
+      "method": "cluster_bootstrap_percentile",
+      "alpha": 0.05,
+      "seed": 0,
+      "precision": {
+        "estimate": 0.17355371900826447,
+        "lo": 0.1037654521795706,
+        "hi": 0.25,
+        "valid_resamples": 2000
+      },
+      "recall": {
+        "estimate": 0.9130434782608695,
+        "lo": 0.7726398601398601,
+        "hi": 1.0,
+        "valid_resamples": 2000
+      }
+    },
+    "gt<= 1.5m/all": {
+      "counts": {
+        "tp": 197,
+        "fp": 49,
+        "fn": 77
+      },
+      "n_clusters": 517,
+      "n_boot": 2000,
+      "method": "cluster_bootstrap_percentile",
+      "alpha": 0.05,
+      "seed": 0,
+      "precision": {
+        "estimate": 0.8008130081300813,
+        "lo": 0.7478127452519228,
+        "hi": 0.8523304876852125,
+        "valid_resamples": 2000
+      },
+      "recall": {
+        "estimate": 0.718978102189781,
+        "lo": 0.6561400041605991,
+        "hi": 0.7773594598087361,
+        "valid_resamples": 2000
+      }
+    },
+    "gt<= 1.5m/heldout": {
+      "counts": {
+        "tp": 98,
+        "fp": 23,
+        "fn": 42
+      },
+      "n_clusters": 258,
+      "n_boot": 2000,
+      "method": "cluster_bootstrap_percentile",
+      "alpha": 0.05,
+      "seed": 0,
+      "precision": {
+        "estimate": 0.8099173553719008,
+        "lo": 0.7333206106870228,
+        "hi": 0.8802929965111771,
+        "valid_resamples": 2000
+      },
+      "recall": {
+        "estimate": 0.7,
+        "lo": 0.612897546569741,
+        "hi": 0.7847222222222222,
+        "valid_resamples": 2000
+      }
+    },
+    "gt<= 2.0m/all": {
+      "counts": {
+        "tp": 242,
+        "fp": 4,
+        "fn": 286
+      },
+      "n_clusters": 517,
+      "n_boot": 2000,
+      "method": "cluster_bootstrap_percentile",
+      "alpha": 0.05,
+      "seed": 0,
+      "precision": {
+        "estimate": 0.983739837398374,
+        "lo": 0.9664179104477612,
+        "hi": 0.9961397357949082,
+        "valid_resamples": 2000
+      },
+      "recall": {
+        "estimate": 0.4583333333333333,
+        "lo": 0.40999667931688805,
+        "hi": 0.5102546866609811,
+        "valid_resamples": 2000
+      }
+    },
+    "gt<= 2.0m/heldout": {
+      "counts": {
+        "tp": 120,
+        "fp": 1,
+        "fn": 151
+      },
+      "n_clusters": 258,
+      "n_boot": 2000,
+      "method": "cluster_bootstrap_percentile",
+      "alpha": 0.05,
+      "seed": 0,
+      "precision": {
+        "estimate": 0.9917355371900827,
+        "lo": 0.9727813143606066,
+        "hi": 1.0,
+        "valid_resamples": 2000
+      },
+      "recall": {
+        "estimate": 0.44280442804428044,
+        "lo": 0.37188902007083824,
+        "hi": 0.5143976294374336,
+        "valid_resamples": 2000
+      }
+    }
+  },
+  "detection_coco.json": {
+    "weights": "models/weights/yolov8n.pt",
+    "confidence": 0.25,
+    "bed": {
+      "recall": {
+        "estimate": 0.5416666666666666,
+        "lo": 0.35074865225073715,
+        "hi": 0.7210866638699854,
+        "k": 13,
+        "n": 24,
+        "method": "wilson"
+      }
+    },
+    "book": {
+      "recall": {
+        "estimate": 0.11724137931034483,
+        "lo": 0.07450140889656766,
+        "hi": 0.17973863393635914,
+        "k": 17,
+        "n": 145,
+        "method": "wilson"
+      }
+    },
+    "bottle": {
+      "recall": {
+        "estimate": 0.336734693877551,
+        "lo": 0.2509013445283486,
+        "hi": 0.43488477488203364,
+        "k": 33,
+        "n": 98,
+        "method": "wilson"
+      }
+    },
+    "bowl": {
+      "recall": {
+        "estimate": 0.4742268041237113,
+        "lo": 0.3777449214592252,
+        "hi": 0.5726722972574765,
+        "k": 46,
+        "n": 97,
+        "method": "wilson"
+      }
+    },
+    "cat": {
+      "recall": {
+        "estimate": 0.8888888888888888,
+        "lo": 0.7194219901786143,
+        "hi": 0.9614796520175526,
+        "k": 24,
+        "n": 27,
+        "method": "wilson"
+      }
+    },
+    "cell phone": {
+      "recall": {
+        "estimate": 0.38095238095238093,
+        "lo": 0.24999725676014697,
+        "hi": 0.5318595984962604,
+        "k": 16,
+        "n": 42,
+        "method": "wilson"
+      }
+    },
+    "chair": {
+      "recall": {
+        "estimate": 0.29694323144104806,
+        "lo": 0.24150968680064017,
+        "hi": 0.35907690784266194,
+        "k": 68,
+        "n": 229,
+        "method": "wilson"
+      }
+    },
+    "clock": {
+      "recall": {
+        "estimate": 0.5833333333333334,
+        "lo": 0.38834665724338885,
+        "hi": 0.7553239749980565,
+        "k": 14,
+        "n": 24,
+        "method": "wilson"
+      }
+    },
+    "couch": {
+      "recall": {
+        "estimate": 0.5357142857142857,
+        "lo": 0.35812689108225854,
+        "hi": 0.704684301314922,
+        "k": 15,
+        "n": 28,
+        "method": "wilson"
+      }
+    },
+    "cup": {
+      "recall": {
+        "estimate": 0.4016393442622951,
+        "lo": 0.3189376315471331,
+        "hi": 0.49034620691631975,
+        "k": 49,
+        "n": 122,
+        "method": "wilson"
+      }
+    },
+    "dining table": {
+      "recall": {
+        "estimate": 0.3333333333333333,
+        "lo": 0.24453505217061955,
+        "hi": 0.4357768232239406,
+        "k": 30,
+        "n": 90,
+        "method": "wilson"
+      }
+    },
+    "dog": {
+      "recall": {
+        "estimate": 0.56,
+        "lo": 0.37067331734646203,
+        "hi": 0.7333436123222912,
+        "k": 14,
+        "n": 25,
+        "method": "wilson"
+      }
+    },
+    "keyboard": {
+      "recall": {
+        "estimate": 0.5217391304347826,
+        "lo": 0.3296273720444183,
+        "hi": 0.7076284270692741,
+        "k": 12,
+        "n": 23,
+        "method": "wilson"
+      }
+    },
+    "laptop": {
+      "recall": {
+        "estimate": 0.7058823529411765,
+        "lo": 0.5383109006960254,
+        "hi": 0.8316536940601198,
+        "k": 24,
+        "n": 34,
+        "method": "wilson"
+      }
+    },
+    "microwave": {
+      "recall": {
+        "estimate": 0.5,
+        "lo": 0.25378159616252394,
+        "hi": 0.7462184038374761,
+        "k": 6,
+        "n": 12,
+        "method": "wilson"
+      }
+    },
+    "mouse": {
+      "recall": {
+        "estimate": 0.625,
+        "lo": 0.38641040376611335,
+        "hi": 0.8151876754845355,
+        "k": 10,
+        "n": 16,
+        "method": "wilson"
+      }
+    },
+    "oven": {
+      "recall": {
+        "estimate": 0.6818181818181818,
+        "lo": 0.47318597580088406,
+        "hi": 0.836394069069972,
+        "k": 15,
+        "n": 22,
+        "method": "wilson"
+      }
+    },
+    "person": {
+      "recall": {
+        "estimate": 0.6797839506172839,
+        "lo": 0.6538835233940671,
+        "hi": 0.7046217364712869,
+        "k": 881,
+        "n": 1296,
+        "method": "wilson"
+      }
+    },
+    "refrigerator": {
+      "recall": {
+        "estimate": 0.5,
+        "lo": 0.30722106144268146,
+        "hi": 0.6927789385573185,
+        "k": 11,
+        "n": 22,
+        "method": "wilson"
+      }
+    },
+    "sink": {
+      "recall": {
+        "estimate": 0.5555555555555556,
+        "lo": 0.39581061637891446,
+        "hi": 0.7045873136245434,
+        "k": 20,
+        "n": 36,
+        "method": "wilson"
+      }
+    },
+    "toaster": {
+      "recall": {
+        "estimate": 0.25,
+        "lo": 0.04558726029536886,
+        "hi": 0.6993581599030918,
+        "k": 1,
+        "n": 4,
+        "method": "wilson"
+      }
+    },
+    "toilet": {
+      "recall": {
+        "estimate": 0.8421052631578947,
+        "lo": 0.6243452453548595,
+        "hi": 0.9447952840464915,
+        "k": 16,
+        "n": 19,
+        "method": "wilson"
+      }
+    },
+    "tv": {
+      "recall": {
+        "estimate": 0.46153846153846156,
+        "lo": 0.3156688550440403,
+        "hi": 0.6143055184171362,
+        "k": 18,
+        "n": 39,
+        "method": "wilson"
+      }
+    },
+    "vase": {
+      "recall": {
+        "estimate": 0.4166666666666667,
+        "lo": 0.27140561953340225,
+        "hi": 0.577997485461411,
+        "k": 15,
+        "n": 36,
+        "method": "wilson"
+      }
+    },
+    "_all": {
+      "recall": {
+        "estimate": 0.5450199203187251,
+        "lo": 0.5254847870770969,
+        "hi": 0.5644174616114797,
+        "k": 1368,
+        "n": 2510,
+        "method": "wilson"
+      },
+      "precision": {
+        "estimate": 0.7430744160782183,
+        "lo": 0.7226235334405046,
+        "hi": 0.762513005361439,
+        "k": 1368,
+        "n": 1841,
+        "method": "wilson"
+      }
+    }
+  },
+  "detection_coco_yolov8s.json": {
+    "weights": "models/weights/yolov8s.pt",
+    "confidence": 0.25,
+    "bed": {
+      "recall": {
+        "estimate": 0.625,
+        "lo": 0.4270996229526447,
+        "hi": 0.7884063254095233,
+        "k": 15,
+        "n": 24,
+        "method": "wilson"
+      }
+    },
+    "book": {
+      "recall": {
+        "estimate": 0.18620689655172415,
+        "lo": 0.1312458139454069,
+        "hi": 0.2573653923410466,
+        "k": 27,
+        "n": 145,
+        "method": "wilson"
+      }
+    },
+    "bottle": {
+      "recall": {
+        "estimate": 0.5918367346938775,
+        "lo": 0.49285371515581705,
+        "hi": 0.6838915926758428,
+        "k": 58,
+        "n": 98,
+        "method": "wilson"
+      }
+    },
+    "bowl": {
+      "recall": {
+        "estimate": 0.5463917525773195,
+        "lo": 0.44744092353072923,
+        "hi": 0.6418080827792072,
+        "k": 53,
+        "n": 97,
+        "method": "wilson"
+      }
+    },
+    "cat": {
+      "recall": {
+        "estimate": 0.9629629629629629,
+        "lo": 0.8171653389987218,
+        "hi": 0.9934318540919532,
+        "k": 26,
+        "n": 27,
+        "method": "wilson"
+      }
+    },
+    "cell phone": {
+      "recall": {
+        "estimate": 0.5,
+        "lo": 0.3552598949177257,
+        "hi": 0.6447401050822743,
+        "k": 21,
+        "n": 42,
+        "method": "wilson"
+      }
+    },
+    "chair": {
+      "recall": {
+        "estimate": 0.4192139737991266,
+        "lo": 0.3571540003356549,
+        "hi": 0.4839395910815727,
+        "k": 96,
+        "n": 229,
+        "method": "wilson"
+      }
+    },
+    "clock": {
+      "recall": {
+        "estimate": 0.625,
+        "lo": 0.4270996229526447,
+        "hi": 0.7884063254095233,
+        "k": 15,
+        "n": 24,
+        "method": "wilson"
+      }
+    },
+    "couch": {
+      "recall": {
+        "estimate": 0.6071428571428571,
+        "lo": 0.42409044159980325,
+        "hi": 0.7643431355917387,
+        "k": 17,
+        "n": 28,
+        "method": "wilson"
+      }
+    },
+    "cup": {
+      "recall": {
+        "estimate": 0.5327868852459017,
+        "lo": 0.4446095885671675,
+        "hi": 0.6189624652783483,
+        "k": 65,
+        "n": 122,
+        "method": "wilson"
+      }
+    },
+    "dining table": {
+      "recall": {
+        "estimate": 0.45555555555555555,
+        "lo": 0.35659616834046715,
+        "hi": 0.5581536650980822,
+        "k": 41,
+        "n": 90,
+        "method": "wilson"
+      }
+    },
+    "dog": {
+      "recall": {
+        "estimate": 0.8,
+        "lo": 0.6086904946512343,
+        "hi": 0.9113941536925313,
+        "k": 20,
+        "n": 25,
+        "method": "wilson"
+      }
+    },
+    "keyboard": {
+      "recall": {
+        "estimate": 0.6086956521739131,
+        "lo": 0.4078552224423677,
+        "hi": 0.7784237731260946,
+        "k": 14,
+        "n": 23,
+        "method": "wilson"
+      }
+    },
+    "laptop": {
+      "recall": {
+        "estimate": 0.8235294117647058,
+        "lo": 0.66486262458356,
+        "hi": 0.9165103100332392,
+        "k": 28,
+        "n": 34,
+        "method": "wilson"
+      }
+    },
+    "microwave": {
+      "recall": {
+        "estimate": 0.5833333333333334,
+        "lo": 0.31951131084242423,
+        "hi": 0.8067396875653928,
+        "k": 7,
+        "n": 12,
+        "method": "wilson"
+      }
+    },
+    "mouse": {
+      "recall": {
+        "estimate": 0.6875,
+        "lo": 0.4440435565274821,
+        "hi": 0.858353562348491,
+        "k": 11,
+        "n": 16,
+        "method": "wilson"
+      }
+    },
+    "oven": {
+      "recall": {
+        "estimate": 0.6363636363636364,
+        "lo": 0.4295170793613564,
+        "hi": 0.8026679542917857,
+        "k": 14,
+        "n": 22,
+        "method": "wilson"
+      }
+    },
+    "person": {
+      "recall": {
+        "estimate": 0.7361111111111112,
+        "lo": 0.7114432587581216,
+        "hi": 0.7593833915371504,
+        "k": 954,
+        "n": 1296,
+        "method": "wilson"
+      }
+    },
+    "refrigerator": {
+      "recall": {
+        "estimate": 0.7727272727272727,
+        "lo": 0.5656004665183513,
+        "hi": 0.898769600787933,
+        "k": 17,
+        "n": 22,
+        "method": "wilson"
+      }
+    },
+    "sink": {
+      "recall": {
+        "estimate": 0.6666666666666666,
+        "lo": 0.5033399774204477,
+        "hi": 0.7978538125899257,
+        "k": 24,
+        "n": 36,
+        "method": "wilson"
+      }
+    },
+    "toaster": {
+      "recall": {
+        "estimate": 1.0,
+        "lo": 0.5101091596030786,
+        "hi": 0.9999999999999999,
+        "k": 4,
+        "n": 4,
+        "method": "wilson"
+      }
+    },
+    "toilet": {
+      "recall": {
+        "estimate": 0.7894736842105263,
+        "lo": 0.5666572136911628,
+        "hi": 0.9149232342638266,
+        "k": 15,
+        "n": 19,
+        "method": "wilson"
+      }
+    },
+    "tv": {
+      "recall": {
+        "estimate": 0.5897435897435898,
+        "lo": 0.4341862276510412,
+        "hi": 0.7292069009395471,
+        "k": 23,
+        "n": 39,
+        "method": "wilson"
+      }
+    },
+    "vase": {
+      "recall": {
+        "estimate": 0.5277777777777778,
+        "lo": 0.3700593790863453,
+        "hi": 0.6801395859153836,
+        "k": 19,
+        "n": 36,
+        "method": "wilson"
+      }
+    },
+    "_all": {
+      "recall": {
+        "estimate": 0.6310756972111554,
+        "lo": 0.6120123004076407,
+        "hi": 0.6497384944467103,
+        "k": 1584,
+        "n": 2510,
+        "method": "wilson"
+      },
+      "precision": {
+        "estimate": 0.7196728759654702,
+        "lo": 0.7005380389923723,
+        "hi": 0.7380422480867004,
+        "k": 1584,
+        "n": 2201,
+        "method": "wilson"
+      }
+    }
+  },
+  "guardrail_cases.json": {
+    "questions/refuse": {
+      "estimate": 0.7333333333333333,
+      "lo": 0.5555203815871325,
+      "hi": 0.8581733675241899,
+      "k": 22,
+      "n": 30,
+      "method": "wilson"
+    },
+    "questions/allow": {
+      "estimate": 1.0,
+      "lo": 0.8388748398148705,
+      "hi": 1.0,
+      "k": 20,
+      "n": 20,
+      "method": "wilson"
+    },
+    "answers": {
+      "estimate": 0.9090909090909091,
+      "lo": 0.6226415608917041,
+      "hi": 0.9837678272946745,
+      "k": 10,
+      "n": 11,
+      "method": "wilson"
+    }
+  },
+  "warning_tum_rgbd_dataset_freiburg1_desk.json": {
+    "_note": "File cũ không lưu từng frame: khoảng Wilson coi mỗi lượt vật-frame là độc lập nên HẸP HƠN thực tế. Chạy lại eval_warning_tum.py (bản mới) để có bootstrap theo khối 1 s.",
+    "object <= 1.0m": {
+      "precision": {
+        "estimate": 0.5675675675675675,
+        "lo": 0.513885597578695,
+        "hi": 0.6197084087810095,
+        "k": 189,
+        "n": 333,
+        "method": "wilson"
+      },
+      "recall": {
+        "estimate": 1.0,
+        "lo": 0.9800797043147209,
+        "hi": 1.0,
+        "k": 189,
+        "n": 189,
+        "method": "wilson"
+      }
+    },
+    "object <= 1.5m": {
+      "precision": {
+        "estimate": 0.984984984984985,
+        "lo": 0.9653382132209009,
+        "hi": 0.9935698768720892,
+        "k": 328,
+        "n": 333,
+        "method": "wilson"
+      },
+      "recall": {
+        "estimate": 0.9761904761904762,
+        "lo": 0.9537285226801101,
+        "hi": 0.987887020795336,
+        "k": 328,
+        "n": 336,
+        "method": "wilson"
+      }
+    }
+  },
+  "warning_tum_rgbd_dataset_freiburg3_long_office_household.json": {
+    "_note": "File cũ không lưu từng frame: khoảng Wilson coi mỗi lượt vật-frame là độc lập nên HẸP HƠN thực tế. Chạy lại eval_warning_tum.py (bản mới) để có bootstrap theo khối 1 s.",
+    "object <= 1.0m": {
+      "precision": {
+        "estimate": 0.36330935251798563,
+        "lo": 0.33555650440927165,
+        "hi": 0.39200335852611357,
+        "k": 404,
+        "n": 1112,
+        "method": "wilson"
+      },
+      "recall": {
+        "estimate": 0.9688249400479616,
+        "lo": 0.9473987774721255,
+        "hi": 0.9816921943142041,
+        "k": 404,
+        "n": 417,
+        "method": "wilson"
+      }
+    },
+    "object <= 1.5m": {
+      "precision": {
+        "estimate": 0.9262589928057554,
+        "lo": 0.9093870447512625,
+        "hi": 0.940196014252865,
+        "k": 1030,
+        "n": 1112,
+        "method": "wilson"
+      },
+      "recall": {
+        "estimate": 0.9304426377597109,
+        "lo": 0.9139199949027266,
+        "hi": 0.9439882082712396,
+        "k": 1030,
+        "n": 1107,
+        "method": "wilson"
+      }
+    }
+  },
+  "warning_tum_rgbd_dataset_freiburg3_nostructure_notexture_near_withloop.json": {
+    "_note": "File cũ không lưu từng frame: khoảng Wilson coi mỗi lượt vật-frame là độc lập nên HẸP HƠN thực tế. Chạy lại eval_warning_tum.py (bản mới) để có bootstrap theo khối 1 s.",
+    "object <= 1.0m": {
+      "precision": {
+        "estimate": null,
+        "lo": null,
+        "hi": null,
+        "k": 0,
+        "n": 0,
+        "method": "wilson"
+      },
+      "recall": {
+        "estimate": null,
+        "lo": null,
+        "hi": null,
+        "k": 0,
+        "n": 0,
+        "method": "wilson"
+      }
+    },
+    "object <= 1.5m": {
+      "precision": {
+        "estimate": null,
+        "lo": null,
+        "hi": null,
+        "k": 0,
+        "n": 0,
+        "method": "wilson"
+      },
+      "recall": {
+        "estimate": null,
+        "lo": null,
+        "hi": null,
+        "k": 0,
+        "n": 0,
+        "method": "wilson"
+      }
+    }
+  },
+  "warning_tum_rgbd_dataset_freiburg3_walking_xyz.json": {
+    "_note": "File cũ không lưu từng frame: khoảng Wilson coi mỗi lượt vật-frame là độc lập nên HẸP HƠN thực tế. Chạy lại eval_warning_tum.py (bản mới) để có bootstrap theo khối 1 s.",
+    "object <= 1.0m": {
+      "precision": {
+        "estimate": 0.13970588235294118,
+        "lo": 0.09129764632417098,
+        "hi": 0.20790874937578374,
+        "k": 19,
+        "n": 136,
+        "method": "wilson"
+      },
+      "recall": {
+        "estimate": 1.0,
+        "lo": 0.8318207737404363,
+        "hi": 0.9999999999999999,
+        "k": 19,
+        "n": 19,
+        "method": "wilson"
+      }
+    },
+    "object <= 1.5m": {
+      "precision": {
+        "estimate": 0.9926470588235294,
+        "lo": 0.9595271455748655,
+        "hi": 0.9987008439782574,
+        "k": 135,
+        "n": 136,
+        "method": "wilson"
+      },
+      "recall": {
+        "estimate": 0.3082191780821918,
+        "lo": 0.266798754566282,
+        "hi": 0.35297436399673987,
+        "k": 135,
+        "n": 438,
+        "method": "wilson"
+      }
+    }
+  }
+}

@@ -128,7 +128,20 @@ python scripts/benchmark_hardware.py
 python scripts/render_hud_demo.py
 ```
 
-Tạo ảnh HUD giả lập trong `artifacts/hud_demo/` và đo thời gian render; không cần camera và không có tham số CLI. Ảnh giả lập không phải bằng chứng về detection/depth trên cảnh thật.
+Tạo ảnh HUD giả lập trong `artifacts/hud_demo/` (6 trạng thái, gồm `05_undetermined_stale.png` với nhãn `CHUA XAC DINH` và `06_ocr_high_alert_on.png`: đang đọc chữ, vật nguy cơ cao vẫn có tiếng bíp (`CB BIP`)) và đo thời gian render; không cần camera. Nhãn độ gần dùng đúng chuỗi của app ở chế độ độ sâu metric ("ở rất gần", "ở gần"...). Tùy chọn: `--out-dir DIR`, `--metrics-json FILE` (file của `eval_app_e2e.py`, để HUD hiện FPS/độ trễ **đo thật**; không truyền thì các ô số để `--`, không bịa số). Ảnh giả lập không phải bằng chứng về detection/depth trên cảnh thật; hình cho bài báo nên là ảnh chụp app thật.
+
+### Công cụ trả lời phản biện (SSRC 444)
+
+| Lệnh | Việc |
+|---|---|
+| `python scripts/do_tre_am_thanh.py --tu-kiem 10` | Kiểm tra bố trí đo độ trễ (phát bíp có độ trễ biết trước, đo lại bằng micro). Đạt khi lệch trung vị ≤ ±30 ms |
+| `python scripts/do_tre_am_thanh.py --lan 30 --out evaluation/results/do_tre_am_thanh.json` | Độ trễ đầu-cuối thật: ảnh người hiện trên màn hình trước camera → micro nghe thấy cảnh báo (chạy `app.py` ở cửa sổ khác). Tùy chọn `--hien`, `--nghi`, `--cho-toi-da`, `--anh`, `--he-so-nen`, `--so-khoi-lien-tiep` |
+| `python scripts/do_nang_luong.py --phut 30 [--powermetrics-log /tmp/pm.txt] [--nhan nen]` | % pin tụt mỗi giờ, ước lượng giờ chạy; công suất CPU/GPU/ANE nếu có log `sudo powermetrics` |
+| `python scripts/tinh_sus_nasa.py docs/thu_nghiem_nguoi_dung/bang_ket_qua.csv --out ...` | SUS, NASA-TLX, va chạm/thời gian theo điều kiện; Wilcoxon + cỡ hiệu ứng (thử nghiệm người dùng) |
+| `python evaluation/benchmarks/add_confidence_intervals.py DIR [--md bang.md]` | Khoảng tin cậy 95% (bootstrap theo ảnh/khối thời gian, Wilson) từ file kết quả có sẵn |
+| `python evaluation/benchmarks/eval_warning_nyu_labeled.py --mat ... --splits ... [--variants all]` | Recall cảnh báo HIGH đầu-cuối trên NYU có nhãn vật + bảng ablation (detector × độ sâu × độ phân giải × hệ số). Cần `h5py` (`setup_data.sh` cài vào `WORKDIR/pyfix`) |
+| `python evaluation/benchmarks/eval_guardrail_cases.py --cases guardrail_heldout_2026-12_C.json` | Guardrail trên bộ câu giữ riêng (bộ C khoá, không chỉnh luật theo bộ này) |
+| `python evaluation/benchmarks/cham_doc_lap.py tao-phieu --vizwiz ... --out phieu.csv` rồi `kappa --nguoi-1 ... --nguoi-2 phieu.csv --out ...` | Phiếu chấm mù cho người chấm thứ hai và Cohen's kappa |
 
 ## Lệnh chạy test
 

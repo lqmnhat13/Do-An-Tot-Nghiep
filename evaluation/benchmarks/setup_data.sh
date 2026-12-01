@@ -44,6 +44,11 @@ done
 [ -d $D/tum/rgbd_dataset_freiburg1_desk ] || (cd $D/tum && tar xzf fr1_desk.tgz)
 [ -f $D/vi_docs/labels.json ] || $PY "$(dirname "$0")/make_vi_documents.py" --out $D/vi_docs
 
+# Bổ sung 2026-12: NYU Depth V2 có nhãn vật (recall đầu-cuối, eval_warning_nyu_labeled.py). ~2,97 GB.
+mkdir -p $D/nyu_labeled
+dl $D/nyu_labeled/splits.mat https://horatio.cs.nyu.edu/mit/silberman/indoor_seg_sup/splits.mat
+dl $D/nyu_labeled/nyu_depth_v2_labeled.mat https://horatio.cs.nyu.edu/mit/silberman/nyu_depth_v2/nyu_depth_v2_labeled.mat
+
 # scipy 1.15.3 trong env không nạp được trên macOS 27 (dyld __thread_bss) -> dùng 1.14.1 qua PYTHONPATH.
 [ -d $W/pyfix/scipy ] || $PY -m pip install --quiet --no-deps --target $W/pyfix scipy==1.14.1 pycocotools h5py pyarrow
 echo "DONE. Chạy với: PYTHONPATH=$W/pyfix HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 YOLO_OFFLINE=1"

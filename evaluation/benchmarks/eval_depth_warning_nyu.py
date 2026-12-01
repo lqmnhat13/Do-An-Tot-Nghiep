@@ -24,6 +24,7 @@ import time
 import cv2
 import numpy as np
 
+from stats import cluster_bootstrap_pr
 from common import (build_depth, build_detector, build_risk_stack, load_configs, make_packet,
                     save_json, summarize)
 
@@ -95,6 +96,7 @@ def main():
     ap.add_argument("--nyu-dir", required=True)
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--device", default="mps")
+    ap.add_argument("--n-boot", type=int, default=2000, help="Số lần lấy lại bootstrap theo ảnh")
     args = ap.parse_args()
 
     from src.contracts.risk import DataQuality, RiskLevel
@@ -115,11 +117,12 @@ def main():
 
     tars = sorted(os.path.join(args.nyu_dir, f) for f in os.listdir(args.nyu_dir) if f.endswith(".tar"))
     depth_rows = {"system": [], "relative_small_256_aligned": []}
-    obj_rows, generic_rows = [], []
+    obj_rows, generic_rows, all_images = [], [], []
     lat = {"depth_system_ms": [], "depth_relative_ms": [], "detect_ms": []}
 
     for idx, (name, bgr, gt) in enumerate(iter_nyu(tars, args.limit)):
         h, w = gt.shape
+        all_images.append(name)
         packet = make_packet(bgr, idx)
         crop = np.zeros_like(gt, dtype=bool)
         crop[EIGEN_CROP] = True
@@ -211,6 +214,16 @@ def main():
             "system_HIGH_heldout": classification([r for r in obj_rows if r["image"] in heldout], "system_high", limit),
         }
     report["warning_vs_ground_truth"] = comps
+    # Khoảng tin cậy 95%: bootstrap theo ẢNH (vật trong cùng ảnh không độc lập), gồm cả ảnh không có vật.
+    ci = {}
+    for limit in (1.0, 1.5, 2.0):
+        for subset, rows, clusters in (("all", obj_rows, all_images),
+                                       ("heldout", [r for r in obj_rows if r["image"] in heldout],
+                                        sorted(heldout))):
+            ci[f"gt<= {limit}m/{subset}"] = cluster_bootstrap_pr(
+                rows, lambda r: r["image"], lambda r: r["system_high"],
+                lambda r, L=limit: r["gt_dist_m"] <= L, n_boot=args.n_boot, clusters=clusters)
+    report["confidence_intervals"] = ci
     gd = [r["gt_dist_m"] for r in generic_rows if r["gt_dist_m"] is not None]
     report["generic_obstacle"] = {
         "images_with_alert": len(generic_rows),

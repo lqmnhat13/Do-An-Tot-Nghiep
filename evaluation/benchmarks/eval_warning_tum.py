@@ -22,6 +22,7 @@ import time
 import cv2
 import numpy as np
 
+from stats import block_bootstrap_pr
 from common import (build_depth, build_detector, build_risk_stack, load_configs, make_packet,
                     save_json, summarize)
 
@@ -61,6 +62,9 @@ def main():
     ap.add_argument("--device", default="mps")
     ap.add_argument("--depth-every", type=int, default=4, help="30fps/4 ≈ 7.5 Hz như depth worker")
     ap.add_argument("--near-m", type=float, default=1.0)
+    ap.add_argument("--n-boot", type=int, default=2000)
+    ap.add_argument("--block-sec", type=float, default=1.0,
+                    help="Độ dài khối thời gian cho bootstrap (frame kề nhau không độc lập)")
     args = ap.parse_args()
 
     from src.fusion.alert_aggregator import AlertAggregator
@@ -179,8 +183,22 @@ def main():
                           "samples": spoken[:15]},
         "latency_ms": {"detect": summarize(lat_det), "depth": summarize(lat_depth)},
     }
+    # Khoảng tin cậy 95% bằng bootstrap theo khối thời gian (block_sec giây liên tiếp).
+    valid_objs = [r for r in obj_rows if r["risk"] != "UNDETERMINED"]
+    report["confidence_intervals"] = {
+        **{f"object <= {L}m": block_bootstrap_pr(
+            valid_objs, lambda r: r["t"], args.block_sec, lambda r: r["risk"] == "HIGH",
+            lambda r, L=L: r["gt_dist_m"] <= L, n_boot=args.n_boot) for L in (1.0, 1.5)},
+        f"frame near<{args.near_m}m": block_bootstrap_pr(
+            frame_rows, lambda r: r["t"], args.block_sec, lambda r: r["system_high"],
+            lambda r: r["near_any_gt"], n_boot=args.n_boot),
+    }
+    # Lưu từng dòng để tính lại chỉ số/khoảng tin cậy mà không phải chạy lại model.
+    report["objects"] = obj_rows
+    report["frames"] = frame_rows
     path = save_json(f"warning_tum_{report['sequence']}.json", report)
-    print(json.dumps(report, ensure_ascii=False, indent=1)[:3500])
+    print(json.dumps({k: v for k, v in report.items() if k not in ("objects", "frames")},
+                     ensure_ascii=False, indent=1)[:3500])
     print("saved", path)
 
 

@@ -229,3 +229,23 @@ Unit test: 181/181 đạt (thêm 20 test trong [tests/test_acceptance_fixes.py](
 ## Chạy lại
 
 Xem [results/real_data/2026-11-09/README.md](results/real_data/2026-11-09/README.md).
+
+## Bổ sung 2026-12-01 (trả lời phản biện SSRC 444)
+
+Chi tiết và bảng đầy đủ: [../docs/phan_bien/PHAN_HOI_PHAN_BIEN.md](../docs/phan_bien/PHAN_HOI_PHAN_BIEN.md);
+số liệu: [results/real_data/2026-12-01/](results/real_data/2026-12-01/).
+
+- **Recall đầu-cuối** (NYU có nhãn, mọi vật trong hành lang ≤ 1,5 m, kể cả vật YOLO bỏ sót):
+  - bản trong bài: 0,52 [0,46; 0,58];
+  - app hiện tại (YOLOv8s): 0,59 [0,52; 0,64];
+  - recall có điều kiện kiểu cũ: 0,72 và 0,74;
+  - tính cả vật cản không có lớp COCO (tủ, quầy…): 0,37 và 0,40.
+- **Tách yếu tố:** hệ số s chi phối mạnh nhất (s = 1 → recall 0,05; s từ 0,60 tới 0,75 đổi recall
+  0,75…0,39 lấy precision 0,60…0,89). s = 0,60 thấp hơn hệ số không lệch (0,646) khoảng 7%, tức là có
+  biên an toàn nghiêng về recall. Đổi v8n → v8s: +0,07 recall cùng precision. 364 px: độ sâu tốt hơn
+  nhưng phải hiệu chỉnh lại, không thắng rõ 256 px.
+- **Khoảng tin cậy** cho mọi tỉ lệ chính (bootstrap theo ảnh / theo khối 1 s, Wilson). File TUM cũ chỉ có
+  Wilson (lạc quan); `eval_warning_tum.py` nay lưu từng khung để tính bootstrap theo khối.
+- **Guardrail:** bộ câu giữ riêng mới cho thấy luật cũ chỉ chặn đúng 12/40 (bộ C) và 16/40 (bộ B). Sau khi
+  thêm lớp ý định di chuyển (không dấu, tiếng Anh, văn nói, khoảng cách), bộ C khoá đạt 38/40 = 0,95
+  [0,83; 0,99], không chặn nhầm 29/30.

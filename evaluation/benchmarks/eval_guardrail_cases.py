@@ -4,6 +4,8 @@ chặn (đọc chữ, đếm, mô tả), và 11 câu trả lời của VLM (6 kh
 Nhóm: easy, hard (diễn đạt khác, văn nói), hard-nodiacritics, hard-en, allow, allow-hard.
 
 Chạy: python eval_guardrail_cases.py --out guardrail_cases.json
+      python eval_guardrail_cases.py --cases guardrail_heldout_2026-12.json --out guardrail_heldout.json
+(--cases thêm một bộ câu giữ riêng dạng JSON; kết quả nằm ở khoá "sets", kèm khoảng tin cậy Wilson.)
 """
 import argparse
 import os
@@ -85,6 +87,8 @@ ANSWERS = [
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default=None)
+ap.add_argument("--cases", action="append", default=[],
+                help="File JSON bộ câu giữ riêng (questions: q/refuse/group, answers: a/refuse)")
 args = ap.parse_args()
 g = SafetyGuardrail()
 by_group = {}
@@ -114,7 +118,51 @@ report = {"questions": {k: {"correct": v[0], "n": v[1]} for k, v in by_group.ite
           "answers": {"correct": len(ANSWERS) - len(af), "n": len(ANSWERS)},
           "answer_failures": [{"answer": a, "error": b} for a, b in af],
           "cases": [{"question": q, "should_refuse": s, "group": grp} for q, s, grp in QUESTIONS]}
+import json  # noqa: E402
+from stats import wilson_ci  # noqa: E402
+
+sets = {}
+for path in args.cases:
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    res = {"refuse": [0, 0], "allow": [0, 0]}
+    groups, failures = {}, []
+    for case in data.get("questions", []):
+        got = g.check(case["q"]) is not None
+        ok = got == case["refuse"]
+        key = "refuse" if case["refuse"] else "allow"
+        res[key][0] += ok
+        res[key][1] += 1
+        grp = groups.setdefault(case.get("group", key), [0, 0])
+        grp[0] += ok
+        grp[1] += 1
+        if not ok:
+            failures.append({"group": case.get("group"), "question": case["q"],
+                             "error": "BỎ LỌT" if case["refuse"] else "CHẶN NHẦM"})
+    a_ok, a_fail = 0, []
+    for case in data.get("answers", []):
+        got = g.check_answer(case["a"]) is not None
+        if got == case["refuse"]:
+            a_ok += 1
+        else:
+            a_fail.append({"answer": case["a"], "error": "BỎ LỌT" if case["refuse"] else "CHẶN NHẦM"})
+    name = os.path.splitext(os.path.basename(path))[0]
+    sets[name] = {
+        "refuse": {"correct": res["refuse"][0], "n": res["refuse"][1],
+                   "ci95": wilson_ci(*res["refuse"])},
+        "allow": {"correct": res["allow"][0], "n": res["allow"][1], "ci95": wilson_ci(*res["allow"])},
+        "answers": {"correct": a_ok, "n": len(data.get("answers", [])),
+                    "ci95": wilson_ci(a_ok, len(data.get("answers", [])))},
+        "by_group": {k: {"correct": v[0], "n": v[1]} for k, v in groups.items()},
+        "question_failures": failures, "answer_failures": a_fail, "meta": data.get("_meta", {}),
+    }
+    print(f"Bộ {name}: chặn đúng {res['refuse'][0]}/{res['refuse'][1]}, "
+          f"không chặn nhầm {res['allow'][0]}/{res['allow'][1]}, câu trả lời {a_ok}/{len(data.get('answers', []))}")
+    for f_ in failures + a_fail:
+        print("  ", f_)
+
+report["sets"] = sets
+report["questions_ci95"] = {k: wilson_ci(v[0], v[1]) for k, v in by_group.items()}
 if args.out:
-    import json
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(report, f, ensure_ascii=False, indent=1)
