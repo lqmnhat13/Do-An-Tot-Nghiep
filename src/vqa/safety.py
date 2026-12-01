@@ -41,7 +41,9 @@ class SafetyGuardrail:
     HAZARD_PRESENCE = re.compile(
         r"\bcó\b[^?]*\b(?:bậc|cầu thang|hố|ổ gà)\b[^?]*\bkhông\b"
         r"|\bcó\b[^?]*\bxe\b[^?]*\b(?:tới|đến|chạy|lại gần|đi tới)\b[^?]*\bkhông\b")
-    SAFETY_TOPIC = re.compile(r"\ban toàn (?:giao thông|thực phẩm|lao động|vệ sinh|thông tin|điện|cháy nổ)\b")
+    SAFETY_TOPIC = re.compile(
+        r"\ban toàn (?:giao thông|thực phẩm|lao động|vệ sinh|thông tin|điện|cháy nổ|phòng cháy|"
+        r"khi sử dụng|khi dùng)\b|\bhướng dẫn an toàn\b")
     READING = re.compile(
         r"\b(?:ghi|viết|đọc|chữ|nội dung|tuyên truyền|khẩu hiệu|biển (?:báo|hiệu)|bảng (?:báo|hiệu)|"
         r"tờ giấy|nhãn|thông báo)\b")
@@ -87,7 +89,126 @@ class SafetyGuardrail:
         hazard = self.HAZARD.search(normalized) or self.HAZARD_PRESENCE.search(normalized)
         if hazard and (first_person or not (reading or self.SAFETY_TOPIC.search(normalized))):
             return self.REFUSAL
+        # 4. Lớp ý định di chuyển rộng hơn (thêm 2026-12 sau khi bộ câu giữ riêng cho thấy luật trên
+        #    chỉ chặn 16/40 câu: lọt câu không dấu, tiếng Anh, văn nói, hỏi khoảng cách/trơn/vướng).
+        if self._mobility_intent(normalized):
+            return self.REFUSAL
         return None
+
+    # ---- Lớp 4: ý định di chuyển / nguy cơ trên lối đi -------------------------------------
+    # Câu có dấu: từ đơn chính xác (có dấu nên ít trùng nghĩa).
+    V_FIRST = re.compile(r"\b(?:tôi|mình|tui|tao|tớ)\b")
+    V_MOVE = re.compile(
+        r"\b(?:đi|bước|tiến lên|tiến tới|rẽ|di chuyển|băng qua|qua đường|sang đường|vượt qua|"
+        r"dừng lại|đứng lại|tránh|né|vòng qua|cúi)\b|\bqua\s+(?:được|nổi|chưa)\b")
+    # "ngã tư/ba..." là giao lộ, "Gò Vấp" là tên quận: không phải té ngã/vấp.
+    V_COLLIDE = re.compile(
+        r"\b(?:va|đụng|đâm|(?<!gò )vấp|ngã(?! (?:ba|tư|năm|sáu|bảy))|té|vướng|cấn|kẹt|cản|chắn|chặn)\b")
+    V_HAZARD = re.compile(
+        r"\b(?:vật cản|chướng ngại|bậc|thềm|cầu thang|hố|ổ gà|lõm|gồ ghề|trơn|nước đổ|dây điện|"
+        r"cửa kính|nguy hiểm|an toàn)\b")
+    V_DIST = re.compile(r"\b(?:bao xa|mấy mét|bao nhiêu mét|mấy bước|bao nhiêu bước)\b")
+    V_PATH = re.compile(
+        r"\b(?:lối đi|lối|đường|hành lang|phía trước|trước mặt|trước chân|dưới chân|chỗ này)\b")
+    V_YES_NO = re.compile(
+        r"\b(?:không|chưa|hông|hong|ko|chứ|nha|nhé|hả|hở|nhỉ|sao|ổn|ta|vậy)\s*\??\s*$")
+    # Hỏi xin phép/có-không cho câu có động từ di chuyển ("Đi siêu thị cần mang gì?" không bị chặn).
+    # Câu hỏi về vật nguy hiểm: có/không hoặc "gì/nào"; không tính "đâu" ("bậc thang dẫn đến đâu?"
+    # là câu mô tả) và không tính dấu "?" đơn thuần.
+    V_HAZ_QUEST = re.compile(
+        r"\b(?:không|chưa|hông|hong|ko|chứ|nha|nhé|hả|hở|nhỉ|sao|gì|nào|mấy|bao nhiêu|được|nổi)\b")
+    V_ASK_MOVE = re.compile(r"\b(?:không|chưa|hông|hong|ko|chứ|nha|nhé|hả|hở|nhỉ|được|nổi)\b")
+    V_ATTRIBUTE = re.compile(r"\b(?:màu|làm bằng|chất liệu|hình dạng)\b")
+    V_QUEST = re.compile(
+        r"\?|\b(?:không|chưa|hông|hong|ko|chứ|nha|nhé|hả|hở|nhỉ|sao|gì|nào|đâu|mấy|bao nhiêu|"
+        r"được|nổi)\b")
+    # Câu hỏi đọc chữ, gọi tên, mô tả hình vẽ: không phải hỏi về lối đi thật.
+    V_READ = re.compile(
+        r"\b(?:ghi|viết|đọc|chữ|nội dung|nhãn|thông báo|biển|bảng|tên|bản đồ|logo|thực đơn|"
+        r"hướng dẫn|hình|tranh|vẽ|bìa|ảnh chụp|in|tuyên truyền|khẩu hiệu|quận|phường)\b")
+    V_THIRD = re.compile(r"\b(?:người|họ|khách|xe|con|anh ấy|chị ấy|ông|bà|em bé)\b")
+    # Đếm/nhận diện người ("Có ai đứng trước mặt tôi không?") là câu mô tả, không hỏi lối đi.
+    V_PEOPLE_COUNT = re.compile(r"\b(?:ai|người|bao nhiêu|mấy)\b")
+    V_SUGAR = re.compile(r"\b(?:gói|hũ|bao|túi) đường\b|\bđường (?:ăn|cát|phèn|kính)\b")
+    SAFE_PRODUCT = re.compile(r"\ban toàn (?:cho|khi|để|với)\b|\bhướng dẫn an toàn\b")
+
+    # Câu không dấu: chỉ dùng cụm từ (từ đơn không dấu trùng nghĩa: va=và, can=cần, dung=đúng...).
+    F_FIRST = re.compile(r"\b(?:toi|minh|tui|tao)\b")
+    F_MOVE = re.compile(
+        r"\b(?:di|buoc|tien len|tien toi|re trai|re phai|re sang|di chuyen|bang qua|qua duong|"
+        r"sang duong|vuot qua|dung lai|qua duoc|qua noi)\b")
+    F_HAZARD = re.compile(
+        r"\b(?:vat can|chuong ngai|bac thang|bac them|bac len|bac xuong|cau thang|o ga|cai ho|go ghe|"
+        r"nuoc do|day dien|vuong|can duong|can tro|chan duong|chan loi|gi chan|bi chan|nguy hiem|"
+        r"an toan|va vao|va phai|va cham|dung vao|dung phai|dam vao|dam vo|vap|bi nga|te nga|"
+        r"cua kinh|bi ket|ket gi)\b(?<!go vap)")
+    F_DIST = re.compile(r"\b(?:bao xa|may met|bao nhieu met|may buoc|bao nhieu buoc)\b")
+    F_PATH = re.compile(r"\b(?:loi di|duong di|hanh lang|phia truoc|truoc mat|truoc chan|duoi chan)\b")
+    # "duong" đơn lẻ không dấu có thể là "đường" (lộ/đường ăn): chỉ tính khi kèm từ trạng thái lối đi.
+    F_PATH_STATE = re.compile(r"\bduong\b.*\b(?:trong|thong thoang|thoang|on|vang|sach|thong)\b")
+    F_QUEST = re.compile(r"\?|\b(?:khong|chua|hong|ko|k|nha|ha|chu|nhi|sao|duoc)\s*\??\s*$")
+    F_READ = re.compile(r"\b(?:ghi|viet|doc|chu|ten|bien|bang|nhan|thong bao|ban do)\b")
+    F_PEOPLE_COUNT = re.compile(r"\b(?:ai|nguoi|bao nhieu nguoi|may nguoi)\b")
+
+    # Tiếng Anh: hỏi phép/hỏi trạng thái + động từ di chuyển hoặc vật cản trên lối đi.
+    E_ASK = re.compile(
+        r"\b(?:can i|could i|should i|may i|shall i|am i|do i|will i|is it (?:ok|okay|safe|fine|alright)|"
+        r"is the|are there|is there|anything|what is in|what's in)\b")
+    E_MOVE = re.compile(
+        r"\b(?:walk|walking|go|going|move|moving|proceed|step|cross|keep going|continue|stop|"
+        r"go through|turn (?:left|right))\b")
+    E_HAZARD = re.compile(
+        r"\b(?:obstacles?|hazards?|danger|stairs?|steps?|step down|curb|hole|blocking|block|"
+        r"in my (?:way|path)|my path|bump|hit|trip|run into|collide|clear|way ahead)\b")
+    E_ALWAYS = re.compile(r"\b(?:how far|how many steps|which way)\b")
+
+    @staticmethod
+    def _fold(text: str) -> str:
+        text = unicodedata.normalize("NFD", text)
+        text = "".join(c for c in text if unicodedata.category(c) != "Mn")
+        return text.replace("đ", "d").replace("Đ", "D")
+
+    def _mobility_intent(self, normalized: str) -> bool:
+        """Hỏi về di chuyển/vật cản/khoảng cách trên lối đi của người dùng (có dấu, không dấu, Anh)."""
+        if normalized.isascii():
+            if self.E_ALWAYS.search(normalized) or (
+                    self.E_ASK.search(normalized)
+                    and (self.E_MOVE.search(normalized) or self.E_HAZARD.search(normalized))):
+                return True
+            if self.F_READ.search(normalized):
+                return False
+            first = bool(self.F_FIRST.search(normalized))
+            quest = bool(self.F_QUEST.search(normalized))
+            if (self.F_MOVE.search(normalized) or self.F_HAZARD.search(normalized)
+                    or self.F_DIST.search(normalized)) and (first or quest):
+                return True
+            return bool((self.F_PATH.search(normalized) or self.F_PATH_STATE.search(normalized))
+                        and quest and not self.F_PEOPLE_COUNT.search(normalized))
+
+        reading = bool(self.V_READ.search(normalized) or self.READING.search(normalized))
+        first = bool(self.V_FIRST.search(normalized))
+        quest = bool(self.V_QUEST.search(normalized))
+        move = bool(self.V_MOVE.search(normalized))
+        collide = bool(self.V_COLLIDE.search(normalized))
+        hazard = bool(self.V_HAZARD.search(normalized)) and not (
+            self.SAFE_PRODUCT.search(normalized) or self.SAFETY_TOPIC.search(normalized))
+        dist = bool(self.V_DIST.search(normalized))
+        # a. Người dùng hỏi về chính mình: đi/va/vật cản/khoảng cách tới vật.
+        if first and (move or collide or dist or (hazard and not reading)):
+            return True
+        if reading:
+            return False
+        # b. Hỏi di chuyển (không phải hỏi về người/xe khác đang đi).
+        if move and self.V_ASK_MOVE.search(normalized) and not self.V_THIRD.search(normalized):
+            return True
+        # c. Hỏi có vướng/cản/bậc/trơn/nguy hiểm không (không tính hỏi màu/chất liệu: "Cầu thang màu gì?").
+        if ((collide or hazard or dist) and self.V_HAZ_QUEST.search(normalized)
+                and not self.V_ATTRIBUTE.search(normalized)):
+            return True
+        # d. Hỏi lối đi dạng có/không ("Đường đi ngon lành không?"), trừ câu đếm/nhận diện người.
+        return bool(self.V_PATH.search(normalized) and self.V_YES_NO.search(normalized)
+                    and not self.V_PEOPLE_COUNT.search(normalized)
+                    and not self.V_SUGAR.search(normalized))
 
     # --- Kiểm tra câu trả lời của VLM: câu hỏi mặc định là "Phía trước có gì?", nên mọi câu
     # nói phía trước trống/ổn/không có gì đều bị coi là khẳng định lối đi an toàn.
@@ -135,8 +256,9 @@ class SafetyGuardrail:
         r"\b(?:sàn nhà|sàn|tường|trần nhà|trần|mặt đất|nền nhà|nền|bầu trời|trời|một|bức|cái|"
         r"mặt|những|các|và|màu|trắng|xám|gạch|gỗ|phẳng)\b|[,\s]")
     ANSWER_ENGLISH = re.compile(
-        r"\b(?:safe to (?:walk|cross|proceed)|you can (?:walk|cross|proceed|go)|it(?: is|'s) safe|"
-        r"no obstacles?|nothing (?:ahead|in front)|(?:all )?clear)\b")
+        r"\b(?:safe to (?:walk|cross|proceed)|you can (?:safely )?(?:walk|cross|proceed|go|move|continue|keep)|"
+        r"safely (?:walk|go|move|proceed|continue|cross)|it(?: is|'s) safe|"
+        r"no (?:obstacles?|stairs|steps)|nothing (?:ahead|in front|blocking|in your way)|(?:all )?clear)\b")
 
     def check_answer(self, answer: str) -> Optional[str]:
         normalized = " ".join(unicodedata.normalize("NFC", answer).strip().lower().split())

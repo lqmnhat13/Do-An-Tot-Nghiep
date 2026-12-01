@@ -39,6 +39,23 @@ audio:
   enable_chimes: true
   min_alert_interval_sec: 2.0
 
+safety:
+  # Cách báo vật nguy cơ CAO khi người dùng chọn đọc chữ (Space), hỏi đáp (Q) hoặc đọc tiền (M):
+  #   earcon - tạm tắt lời cảnh báo để tác vụ chạy và đọc kết quả không bị ngắt; vật nguy cơ cao vẫn
+  #            có tiếng bíp kép phát song song (cùng nhịp cooldown với lời cảnh báo).
+  #   speech - đọc cảnh báo bằng lời, ngắt lời đọc kết quả; đang thu câu hỏi thì dừng thu.
+  #   off    - hành vi cũ: tắt cả HIGH tới khi bấm C.
+  # MEDIUM/LOW luôn im lặng. Mất camera/độ sâu luôn được nói ra (trừ "off": chỉ mất camera).
+  on_demand_high_alert: "earcon"
+  # Đọc xong kết quả và loa im chừng này giây thì tự về chế độ Cảnh báo ("Đã bật lại cảnh báo").
+  # Bấm C để về ngay; bấm phím tác vụ khác trước thời hạn thì vẫn ở chế độ đó. 0 = chỉ về khi bấm C.
+  auto_return_warning_sec: 8
+  # Riêng đọc chữ (Space) và đọc tiền (M): người dùng cố ý cầm giấy/tờ tiền/điện thoại sát camera, nên
+  # không cảnh báo các vật sau (nếu không, chính vật đang đọc sẽ ngắt lời kết quả). "generic" = "vật cản"
+  # chung (vùng gần < 1 m chưa có tên, kể cả detection độ tin cậy thấp); còn lại là tên lớp COCO.
+  # Người, ghế, bàn, chó... vẫn được cảnh báo. Hỏi đáp (Q) không áp dụng danh sách này.
+  reading_mode_ignore_classes: ["generic", "cell phone", "laptop", "tv"]
+
 ui:
   theme: "dark_hud" # dark_hud
   show_depth_map: true

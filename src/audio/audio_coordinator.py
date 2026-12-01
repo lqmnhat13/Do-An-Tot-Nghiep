@@ -112,6 +112,17 @@ class AudioCoordinator:
                 self._queue.put(entry)
             return revoked
 
+    def play_earcon(self, sound_file: str) -> bool:
+        """Âm báo song song, không qua hàng đợi: không ngắt và không chờ câu đang đọc.
+
+        Giữ _current_lock như mọi lần bắt đầu phát khác, để không mở output stream hai lần cùng lúc.
+        """
+        with self._current_lock:
+            if not self._running:
+                return False
+            play = getattr(self.tts_engine, "play_earcon", None)
+            return bool(play(sound_file)) if callable(play) else False
+
     def is_pending_or_playing(self, task: AudioTask) -> bool:
         """Task này còn trong hàng chờ hoặc đang phát."""
         with self._current_lock:

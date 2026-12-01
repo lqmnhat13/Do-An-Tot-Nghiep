@@ -5,7 +5,11 @@ Hệ thống hỗ trợ người khiếm thị, chạy offline trên macOS Apple
 ## Architecture invariants
 
 - Detection, depth và đánh giá nguy cơ phải tiếp tục hoạt động trong mọi chế độ.
-- Chỉ phát cảnh báo vật cản trong chế độ Cảnh báo; OCR/VQA tắt cả HIGH cho đến khi người dùng bấm C.
+- Chế độ Cảnh báo đọc cảnh báo vật cản HIGH bằng lời. Khi người dùng chọn OCR/VQA/tiền, lời cảnh báo tạm
+  tắt để tác vụ chạy và kết quả không bị ngắt, nhưng HIGH trên dữ liệu VALID vẫn có tiếng bíp kép song
+  song (`safety.on_demand_high_alert: earcon`, mặc định từ 2026-12). Đọc xong và loa im
+  `safety.auto_return_warning_sec` giây thì tự về chế độ Cảnh báo; C về ngay. MEDIUM/LOW không bao giờ có
+  tiếng. Mất camera/độ sâu luôn được nói ra. `speech` = đọc HIGH bằng lời và ngắt lời; `off` = hành vi cũ.
 - VQA và OCR chỉ chạy on-demand.
 - Không bao giờ dùng VLM để khẳng định đường đi an toàn.
 - Không thay đổi Detection, Depth hoặc Risk contracts nếu chưa cập nhật consumer.

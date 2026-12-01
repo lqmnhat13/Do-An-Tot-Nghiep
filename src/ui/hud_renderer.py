@@ -4,7 +4,7 @@ import cv2
 import numpy as np
 
 from src.fusion.walking_corridor import WalkingCorridor
-from src.contracts.risk import RiskLevel, Direction, RiskAssessment
+from src.contracts.risk import DataQuality, RiskLevel, Direction, RiskAssessment
 from src.contracts.modes import ON_DEMAND_MODES
 
 # Bảng màu chuẩn BGR cho Dark Translucent HUD
@@ -16,6 +16,7 @@ COLOR_CYAN = (220, 190, 40)          # Accent cyan BGR
 COLOR_HIGH_RISK = (45, 45, 230)      # Đỏ cảnh báo nguy cơ cao
 COLOR_MED_RISK = (30, 180, 255)      # Amber cảnh báo chú ý
 COLOR_LOW_RISK = (180, 190, 60)      # Teal nguy cơ thấp (không dùng "AN TOAN")
+COLOR_UNDETERMINED = (150, 150, 150) # Xám: chưa xác định (dữ liệu không tin cậy), khác "nguy cơ thấp"
 COLOR_ONLINE = (60, 220, 80)         # Xanh lá trạng thái camera online
 COLOR_WHITE = (255, 255, 255)
 COLOR_BG = (20, 16, 14)              # Nền letterbox
@@ -58,6 +59,7 @@ class HUDRenderer:
     - Bố cục gọn gàng, không che khuất camera, thẩm mỹ cao.
     - Hiển thị mức nguy cơ bằng cả màu sắc và chữ viết.
     - Tuyệt đối không dùng từ 'AN TOAN' cho LOW_RISK (chỉ dùng 'NGUY CO THAP').
+    - UNDETERMINED / dữ liệu không VALID hiện 'CHUA XAC DINH' (xám), NO_ALERT hiện 'KHONG CANH BAO'.
     - Hình thang 'VUNG XET VAT CAN' khớp hình học của bộ đánh giá nguy cơ.
     - Bounding Box và Banner luôn được clamp trong khung hình, không che mini depth map.
     - Hỗ trợ letterbox bảo toàn tỷ lệ khung hình camera gốc.
@@ -78,6 +80,25 @@ class HUDRenderer:
         self._cached_depth_id: int = -1
         self._cached_depth_mini: Optional[np.ndarray] = None
         self._start_time = time.monotonic()
+
+    @staticmethod
+    def risk_label(assessment: RiskAssessment) -> Tuple[Tuple[int, int, int], int, str]:
+        """(màu, độ dày khung, nhãn) cho một đánh giá nguy cơ.
+
+        Khớp tầng xử lý: UNDETERMINED (hoặc dữ liệu không VALID) nghĩa là KHÔNG biết, không phải
+        "nguy cơ thấp", nên có nhãn xám riêng; NO_ALERT (vật ngoài hành lang) cũng có nhãn riêng.
+        Chỉ LOW mới là "NGUY CO THAP". Không bao giờ dùng chữ 'AN TOAN'.
+        """
+        level = assessment.risk_level
+        if level == RiskLevel.HIGH:
+            return COLOR_HIGH_RISK, 2, "NGUY CO CAO"
+        if level == RiskLevel.UNDETERMINED or assessment.data_quality != DataQuality.VALID:
+            return COLOR_UNDETERMINED, 1, "CHUA XAC DINH"
+        if level == RiskLevel.MEDIUM:
+            return COLOR_MED_RISK, 2, "TRUNG BINH"
+        if level == RiskLevel.NO_ALERT:
+            return COLOR_TEXT_MUTED, 1, "KHONG CANH BAO"
+        return COLOR_LOW_RISK, 1, "NGUY CO THAP"
 
     @staticmethod
     def _clean_ascii(text: Any) -> str:
@@ -250,7 +271,9 @@ class HUDRenderer:
             if width < 600:
                 status = "XL" if active else "CHO"
             label = {"MONEY": "TIEN"}.get(selected, selected)
-            pill_text = f"{label} {status} | CB {'BAT' if enabled else 'TAT'}"
+            style = snapshot.get("safety_alert_style", "speech" if enabled else "off")
+            alert_state = {"earcon": "BIP", "off": "TAT"}.get(style, "BAT" if enabled else "TAT")
+            pill_text = f"{label} {status} | CB {alert_state}"
             pill_color = COLOR_MED_RISK
         else:
             pill_text = "CANH BAO BAT" if enabled else "CANH BAO TAT"
@@ -352,18 +375,7 @@ class HUDRenderer:
                 continue
 
             # Phân định mức nguy cơ (Màu sắc + Chữ viết; Tuyệt đối KHÔNG dùng 'AN TOAN')
-            if a.risk_level == RiskLevel.HIGH:
-                color = COLOR_HIGH_RISK
-                thickness = 2
-                level_str = "NGUY CO CAO"
-            elif a.risk_level == RiskLevel.MEDIUM:
-                color = COLOR_MED_RISK
-                thickness = 2
-                level_str = "TRUNG BINH"
-            else:
-                color = COLOR_LOW_RISK
-                thickness = 1
-                level_str = "NGUY CO THAP"
+            color, thickness, level_str = self.risk_label(a)
 
             # Vẽ khung chữ nhật nhận diện
             cv2.rectangle(canvas, (bx1, by1), (bx2, by2), color, thickness, cv2.LINE_AA)

@@ -42,12 +42,37 @@ BUSY_TEXT = "Đang xử lý, vui lòng chờ hoặc bấm C."
 # Bấm C chỉ huỷ phần đọc kết quả; luồng OCR/VQA đang treo (vd. Apple Vision) vẫn chạy tới hạn.
 STOPPING_TEXT = "Tác vụ trước chưa dừng hẳn, vui lòng thử lại sau giây lát."
 # Câu thông báo chế độ: ngắn (dựng sẵn clip, ~1 s) và không bị cảnh báo vật cản cắt ngang.
+# Mỗi kiểu cảnh báo ở OCR/VQA/tiền (on_demand_high_alert) có bộ câu riêng.
+# "off": hành vi cũ, tắt cả HIGH tới khi bấm C.
 MODE_ANNOUNCEMENTS = {
     "WARNING": "Chế độ cảnh báo",
     "OCR": "Chế độ đọc chữ, tắt cảnh báo",
     "VQA": "Chế độ hỏi đáp, tắt cảnh báo",
     "MONEY": "Chế độ đọc tiền, tắt cảnh báo",
 }
+# "speech": OCR/VQA/tiền vẫn đọc cảnh báo HIGH bằng lời, ngắt lời đọc kết quả.
+MODE_ANNOUNCEMENTS_HIGH_ON = {
+    "WARNING": "Chế độ cảnh báo",
+    "OCR": "Chế độ đọc chữ",
+    "VQA": "Chế độ hỏi đáp",
+    "MONEY": "Chế độ đọc tiền",
+}
+# "earcon" (mặc định của app): lời cảnh báo tạm tắt để tác vụ đọc/trả lời không bị ngắt; vật nguy cơ
+# cao vẫn có tiếng bíp kép phát song song. Đọc xong và loa im auto_return_warning_sec giây thì tự về
+# chế độ Cảnh báo (AUTO_RETURN_TEXT); bấm C để về ngay.
+MODE_ANNOUNCEMENTS_EARCON = {
+    "WARNING": "Chế độ cảnh báo",
+    "OCR": "Chế độ đọc chữ, cảnh báo bằng tiếng bíp",
+    "VQA": "Chế độ hỏi đáp, cảnh báo bằng tiếng bíp",
+    "MONEY": "Chế độ đọc tiền, cảnh báo bằng tiếng bíp",
+}
+AUTO_RETURN_TEXT = "Đã bật lại cảnh báo"
+HIGH_EARCON_FILE = "assets/audio/canh_bao_bip.wav"
+ON_DEMAND_ALERT_STYLES = ("off", "earcon", "speech")
+# Cảnh báo HIGH đến lúc đang thu câu hỏi: dừng thu (tiếng loa sẽ lẫn vào câu hỏi), báo sau cảnh báo.
+LISTEN_INTERRUPTED_TEXT = "Đã dừng nghe vì có vật cản. Bấm Q để hỏi lại."
+# Chế độ người dùng cầm vật cần đọc sát camera (xem reading_mode_ignored_alerts).
+READING_MODES = ("OCR", "MONEY")
 VOICE_UNAVAILABLE_TEXT = ("Không dùng được micro hoặc nhận dạng giọng nói. "
                           "Hệ thống sẽ mô tả phía trước.")
 LISTEN_CHIME_FILE = "assets/audio/chime.wav"
@@ -119,7 +144,11 @@ class SystemCoordinator:
         watchdog_timeout_sec: float = 3.0,
         voice_recorder: Optional["MicRecorder"] = None,
         transcriber: Optional["PhoWhisperTranscriber"] = None,
-        currency_service: Optional[CurrencyService] = None
+        currency_service: Optional[CurrencyService] = None,
+        high_alerts_in_on_demand: bool = False,
+        reading_mode_ignored_alerts: Optional[List[str]] = None,
+        on_demand_high_alert: Optional[str] = None,
+        auto_return_warning_sec: float = 0.0
     ):
         self.camera_manager = camera_manager
         self.detector = detector
@@ -136,6 +165,24 @@ class SystemCoordinator:
         # Hỏi bằng giọng nói chỉ bật khi có đủ cả micro lẫn bộ nhận dạng.
         self.voice_recorder = voice_recorder
         self.transcriber = transcriber
+        # Cảnh báo HIGH ở OCR/VQA/tiền (MEDIUM/LOW luôn im):
+        #   "off"    - hành vi cũ, tắt cả HIGH tới khi bấm C;
+        #   "earcon" - tạm tắt lời cảnh báo, HIGH phát tiếng bíp song song (không ngắt lời đọc);
+        #   "speech" - đọc cảnh báo HIGH bằng lời, ngắt lời đọc kết quả.
+        # high_alerts_in_on_demand=True là cách viết cũ của "speech". app.py đọc từ app_config.yaml.
+        style = on_demand_high_alert or ("speech" if high_alerts_in_on_demand else "off")
+        if style not in ON_DEMAND_ALERT_STYLES:
+            raise ValueError(f"on_demand_high_alert phải là một trong {ON_DEMAND_ALERT_STYLES}")
+        self.on_demand_high_alert = style
+        self.high_alerts_in_on_demand = style == "speech"
+        self.mode_announcements = {"off": MODE_ANNOUNCEMENTS, "earcon": MODE_ANNOUNCEMENTS_EARCON,
+                                   "speech": MODE_ANNOUNCEMENTS_HIGH_ON}[style]
+        # > 0: xong tác vụ theo yêu cầu và loa im chừng này giây thì tự về chế độ Cảnh báo.
+        self.auto_return_warning_sec = max(0.0, float(auto_return_warning_sec or 0.0))
+        # Ở đọc chữ/đọc tiền người dùng cố ý cầm giấy/tờ tiền/điện thoại sát camera: vật đó là "vật cản
+        # chung" < 1 m hoặc lớp "điện thoại"... và sẽ ngắt lời chính kết quả đang đọc. Các tên này
+        # (tên tiếng Việt như câu cảnh báo) không được phát ở hai chế độ đó; người/ghế/bàn... vẫn báo.
+        self.reading_mode_ignored_alerts = frozenset(reading_mode_ignored_alerts or ())
 
         self.metrics = PerformanceMetrics()
         self.watchdog = Watchdog(timeout_sec=watchdog_timeout_sec)
@@ -171,7 +218,10 @@ class SystemCoordinator:
         # Thu âm câu hỏi VQA (đọc/ghi dưới _state_lock)
         self._listening = False
         self._listen_stop_event: Optional[threading.Event] = None
+        self._listen_interrupted_by_alert = False
         self._vqa_question: Optional[str] = None
+        # Tự về chế độ Cảnh báo (đọc/ghi dưới _state_lock): thời điểm loa bắt đầu im khi không có tác vụ.
+        self._auto_return_idle_since: Optional[float] = None
 
         # Giám sát sức khỏe (đọc/ghi dưới _state_lock)
         self._health_thread: Optional[threading.Thread] = None
@@ -186,18 +236,30 @@ class SystemCoordinator:
         with self._state_lock:
             return self._on_demand_active
 
-    def _select_mode_locked(self, mode: str) -> None:
+    def _alert_style_locked(self, mode: Optional[str] = None) -> str:
+        """Cách báo vật nguy cơ cao ở chế độ này: 'speech' | 'earcon' | 'off' (giữ _state_lock)."""
+        mode = self._selected_mode if mode is None else mode
+        return "speech" if mode == "WARNING" else self.on_demand_high_alert
+
+    def _safety_alerts_enabled_locked(self, mode: Optional[str] = None) -> bool:
+        """Có còn báo vật cản (bằng lời hoặc tiếng bíp) ở chế độ này không (gọi khi giữ _state_lock)."""
+        return self._alert_style_locked(mode) != "off"
+
+    def _select_mode_locked(self, mode: str, announcement: Optional[str] = None) -> None:
         changed = self._selected_mode != mode
         self._selected_mode = mode
         self._current_mode = "OBSERVATION" if mode == "WARNING" else mode
+        self._auto_return_idle_since = None
         self.audio_coordinator.interrupt()
-        self.audio_coordinator.set_safety_alerts_enabled(mode == "WARNING")
+        # Hàng đợi chỉ nhận câu cảnh báo HIGH khi chế độ này cảnh báo bằng lời.
+        self.audio_coordinator.set_safety_alerts_enabled(self._alert_style_locked(mode) == "speech")
         if changed:
             now = time.monotonic()
             if mode == "WARNING":
                 self._warning_since = now
             # Không cho cảnh báo HIGH ngắt: vừa bấm C luôn có vật HIGH, câu bị cắt sau ~0,2 s.
-            task = AudioTask(priority=AudioPriority.ON_DEMAND, text=MODE_ANNOUNCEMENTS[mode],
+            task = AudioTask(priority=AudioPriority.ON_DEMAND,
+                             text=announcement or self.mode_announcements[mode],
                              interruptible=False)
             if self.audio_coordinator.post_task(task):
                 self._mode_announcement = task
@@ -405,6 +467,36 @@ class SystemCoordinator:
                 self._check_health(time.monotonic())
             except Exception as e:
                 print(f"[SystemCoordinator] Lỗi giám sát sức khỏe: {e}")
+            try:
+                self._check_auto_return(time.monotonic())
+            except Exception as e:
+                print(f"[SystemCoordinator] Lỗi tự về chế độ cảnh báo: {e}")
+
+    def _check_auto_return(self, now: float) -> bool:
+        """Đọc xong kết quả OCR/VQA/tiền và loa im auto_return_warning_sec giây thì tự về chế độ
+        Cảnh báo, nói AUTO_RETURN_TEXT: người dùng quên bấm C cũng không bị tắt lời cảnh báo mãi.
+
+        Không tính khi đang có tác vụ, đang thu câu hỏi hoặc loa còn đang nói. Trả True nếu đã về.
+        """
+        if self.auto_return_warning_sec <= 0:
+            return False
+        with self._state_lock:
+            if (self._shutting_down or self._selected_mode not in ON_DEMAND_MODES
+                    or self._on_demand_active or self._on_demand_starting or self._listening):
+                self._auto_return_idle_since = None
+                return False
+            if self.audio_coordinator.is_busy:
+                self._auto_return_idle_since = None
+                return False
+            if self._auto_return_idle_since is None:
+                self._auto_return_idle_since = now
+                return False
+            if now - self._auto_return_idle_since < self.auto_return_warning_sec:
+                return False
+            print(f"[SystemCoordinator] Tự về chế độ Cảnh báo sau {self.auto_return_warning_sec:.0f} s im lặng.")
+            self._vqa_question = None
+            self._select_mode_locked("WARNING", announcement=AUTO_RETURN_TEXT)
+            return True
 
     def _diagnose(self, now: float) -> Optional[str]:
         """Trả về 'camera' | 'detection' | 'depth' khi cảnh báo vật cản không còn tin cậy."""
@@ -433,18 +525,20 @@ class SystemCoordinator:
     def _check_health(self, now: float) -> Optional[str]:
         """Nói ra khi hỏng (nhắc lại mỗi STATUS_REPEAT_SEC) và khi phục hồi.
 
-        Mất camera được báo ở mọi chế độ; lỗi depth/detection chỉ báo ở chế độ Cảnh báo,
-        vì ở OCR/VQA cảnh báo vật cản vốn đã tắt.
+        Mất camera được báo ở mọi chế độ; lỗi depth/detection được báo ở mọi chế độ còn phát
+        cảnh báo vật cản (chế độ Cảnh báo, và OCR/VQA/tiền khi high_alerts_in_on_demand), vì
+        người dùng đang dựa vào cảnh báo đó: im lặng do mất dữ liệu không được hiểu là "an toàn".
         """
         problem = self._diagnose(now)
         with self._state_lock:
             if self._shutting_down:
                 return problem
+            alerts_on = self._safety_alerts_enabled_locked()
             warning = self._selected_mode == "WARNING"
             self._health_problem = problem
             if problem is not None and warning:
                 self._current_mode = "DEGRADED"
-            audible = problem if (problem == "camera" or warning) else None
+            audible = problem if (problem == "camera" or alerts_on) else None
             text = None
             if audible is not None:
                 if (audible != self._announced_problem
@@ -454,7 +548,7 @@ class SystemCoordinator:
                     self._last_status_time = now
             elif self._announced_problem is not None:
                 if problem is None:
-                    text = self.RECOVERED_WARNING if warning else self.RECOVERED_OTHER
+                    text = self.RECOVERED_WARNING if alerts_on else self.RECOVERED_OTHER
                 self._announced_problem = None
             if text is not None:
                 self.audio_coordinator.post_task(AudioTask(
@@ -574,9 +668,14 @@ class SystemCoordinator:
 
         data_quality là chất lượng của cặp detection/depth vừa đánh giá; khi có, câu cảnh báo về
         vật không còn HIGH trên dữ liệu VALID sẽ bị dừng (người dùng đã đi qua vật).
+
+        Ở OCR/VQA/tiền cùng luật chọn vật này được dùng (chỉ HIGH; AlertAggregator không bao giờ tạo
+        câu cho MEDIUM/LOW, cùng cooldown), khác ở cách phát (on_demand_high_alert):
+          - "earcon": phát tiếng bíp kép SONG SONG, không ngắt lời đọc kết quả, không dừng thu micro;
+          - "speech": câu HIGH ưu tiên cao hơn ON_DEMAND nên ngắt lời đọc; đang thu câu hỏi thì dừng thu.
         """
         with self._state_lock:
-            if self._selected_mode != "WARNING" or self._shutting_down:
+            if not self._safety_alerts_enabled_locked() or self._shutting_down:
                 return
             if self._mode_announcement is not None:
                 # Chưa tổng hợp (không tốn cooldown) khi "Chế độ cảnh báo" còn chờ/đang đọc.
@@ -585,6 +684,8 @@ class SystemCoordinator:
                     return
                 self._mode_announcement = None
             candidates = [a for a in assessments if a.source_timestamp > self._warning_since]
+            if self._selected_mode in READING_MODES and self.reading_mode_ignored_alerts:
+                candidates = [a for a in candidates if a.class_name not in self.reading_mode_ignored_alerts]
             if data_quality is not None:
                 keys = self.alert_aggregator.supported_alert_keys(candidates, data_quality)
                 if keys is not None and self.audio_coordinator.retain_safety_alerts(keys):
@@ -592,8 +693,20 @@ class SystemCoordinator:
             if not candidates:
                 return
             task = self.alert_aggregator.aggregate(candidates)
-            if task is not None and not self.audio_coordinator.post_task(task):
+            if task is None:
+                return
+            if self._alert_style_locked() == "earcon":
+                if not self.audio_coordinator.play_earcon(HIGH_EARCON_FILE):
+                    self.alert_aggregator.release_global_interval()
+                return
+            if not self.audio_coordinator.post_task(task):
                 self.alert_aggregator.release_global_interval()
+                return
+            if (self._listening and self._listen_stop_event is not None
+                    and task.priority == AudioPriority.HIGH_RISK):
+                # Tiếng cảnh báo sẽ lẫn vào câu hỏi đang thu: dừng thu, bỏ câu hỏi này.
+                self._listen_interrupted_by_alert = True
+                self._listen_stop_event.set()
 
     # ================= On-Demand OCR & VQA =================
 
@@ -806,6 +919,7 @@ class SystemCoordinator:
                 raise _OnDemandCancelled()
             self._listening = True
             self._listen_stop_event = stop_event
+            self._listen_interrupted_by_alert = False
         kwargs = getattr(self.voice_recorder, "endpointer_kwargs", None) or {}
         max_sec = float(kwargs.get("max_sec", self.DEFAULT_RECORD_MAX_SEC))
         try:
@@ -842,7 +956,14 @@ class SystemCoordinator:
             recording = self._record_question(token)
             if not self._is_current_on_demand(token):
                 return None
-            audio = np.asarray(recording.audio, dtype=np.float32).reshape(-1)
+            with self._state_lock:
+                interrupted = self._listen_interrupted_by_alert
+                self._listen_interrupted_by_alert = False
+            if interrupted:
+                # Bản thu có lẫn tiếng cảnh báo: không nhận dạng, báo sau câu cảnh báo (ưu tiên thấp hơn).
+                self._say_on_demand(token, LISTEN_INTERRUPTED_TEXT)
+                return None
+            audio =np.asarray(recording.audio, dtype=np.float32).reshape(-1)
             if audio.size > 0 and not np.any(audio):
                 # macOS trả im lặng tuyệt đối khi app chưa được cấp quyền micro.
                 raise RuntimeError("micro chỉ trả về im lặng tuyệt đối (chưa cấp quyền micro?)")
@@ -891,7 +1012,8 @@ class SystemCoordinator:
         ]
 
     def _run_vqa_task(self, token: int, question: Optional[str]) -> None:
-        # Detection/depth và đánh giá nguy cơ vẫn chạy; âm thanh cảnh báo đã tắt.
+        # Detection/depth và đánh giá nguy cơ vẫn chạy; cảnh báo HIGH vẫn phát nếu
+        # high_alerts_in_on_demand (ngắt lời đọc), không thì đã tắt.
         try:
             if not self._is_current_on_demand(token):
                 return
@@ -1019,7 +1141,10 @@ class SystemCoordinator:
                 "mode": self._current_mode,
                 "selected_mode": self._selected_mode,
                 "on_demand_active": self._on_demand_active,
-                "safety_alerts_enabled": self._selected_mode == "WARNING" and not self._shutting_down,
+                "safety_alerts_enabled": (self._safety_alerts_enabled_locked()
+                                          and not self._shutting_down),
+                # Cách báo vật nguy cơ cao ở chế độ đang chọn: "speech" | "earcon" | "off".
+                "safety_alert_style": self._alert_style_locked(),
                 "health_problem": self._health_problem,
                 "metrics": self.metrics.get_summary(),
                 "is_speaking": self.audio_coordinator.is_speaking,

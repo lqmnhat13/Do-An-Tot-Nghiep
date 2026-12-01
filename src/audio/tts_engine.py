@@ -42,6 +42,9 @@ class _ClipOutput:
         self._deadline = 0.0
         self._done = threading.Event()
         self._done.set()
+        # Kênh phủ: âm báo ngắn trộn chồng lên câu đang đọc, không dừng/không đổi trạng thái câu đó.
+        self._overlay: Optional[np.ndarray] = None
+        self._overlay_pos = 0
         self._stream = None
 
     def _ensure_stream(self) -> None:
@@ -60,19 +63,32 @@ class _ClipOutput:
             self._deadline = time.monotonic() + len(data) / self.rate + self.END_MARGIN_SEC
             self._done.clear()
 
+    def play_overlay(self, data: np.ndarray) -> None:
+        """Phát âm báo song song với clip chính (trộn cộng, chặn tràn int16)."""
+        self._ensure_stream()
+        with self._lock:
+            self._overlay, self._overlay_pos = data, 0
+
     def _callback(self, outdata, frames, time_info, status) -> None:
         with self._lock:
-            if self._data is None:
+            if self._data is None and self._overlay is None:
                 outdata.fill(0)
                 return
-            chunk = self._data[self._pos:self._pos + frames]
-            n = len(chunk)
-            outdata[:n, 0] = chunk
-            outdata[n:] = 0
-            self._pos += n
-            if self._pos >= len(self._data):
-                self._data = None
-                self._done.set()
+            mix = np.zeros(frames, dtype=np.int32)
+            if self._data is not None:
+                chunk = self._data[self._pos:self._pos + frames]
+                mix[:len(chunk)] += chunk
+                self._pos += len(chunk)
+                if self._pos >= len(self._data):
+                    self._data = None
+                    self._done.set()
+            if self._overlay is not None:
+                chunk = self._overlay[self._overlay_pos:self._overlay_pos + frames]
+                mix[:len(chunk)] += chunk
+                self._overlay_pos += len(chunk)
+                if self._overlay_pos >= len(self._overlay):
+                    self._overlay = None
+            outdata[:, 0] = np.clip(mix, -32768, 32767).astype(np.int16)
 
     def stop(self) -> None:
         with self._lock:
@@ -216,6 +232,28 @@ class TTSEngine:
             return True
         except Exception as e:
             print(f"[TTSEngine] Lỗi khởi chạy afplay: {e}")
+            return False
+
+    def play_earcon(self, sound_file: str) -> bool:
+        """Phát âm báo ngắn SONG SONG với giọng đang đọc: không dừng câu đang đọc, không ảnh hưởng
+        is_speaking(). Không có output trong tiến trình thì dùng 'afplay' riêng (macOS tự trộn)."""
+        if not os.path.exists(sound_file):
+            return False
+        try:
+            data = self._clips.get(sound_file)
+            if data is None:
+                data = self._clips[sound_file] = load_wav_mono(sound_file)
+            if self._output is None:
+                self._output = _ClipOutput()
+            self._output.play_overlay(data)
+            return True
+        except Exception as e:
+            print(f"[TTSEngine] Không phát được âm báo trong tiến trình: {e}")
+        try:
+            subprocess.Popen(["afplay", sound_file], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return True
+        except Exception as e:
+            print(f"[TTSEngine] Lỗi khởi chạy afplay cho âm báo: {e}")
             return False
 
     def stop(self) -> None:

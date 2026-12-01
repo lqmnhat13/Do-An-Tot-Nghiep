@@ -139,7 +139,7 @@ class AlertAggregator:
         self._last_selected_reason = (
             f"Chọn track {t_id} ({top_risk.class_name}) - "
             f"Mức: {top_risk.risk_level.value}, Hướng: {top_risk.direction.value}, "
-            f"Độ gần tương đối: {top_risk.relative_proximity:.2f} ({top_risk.proximity_desc})"
+            f"Điểm độ gần: {top_risk.relative_proximity:.2f} ({top_risk.proximity_desc})"
         )
 
         # 5. Đánh dấu đã phát cảnh báo cho track này và toàn cục để kích hoạt cooldown

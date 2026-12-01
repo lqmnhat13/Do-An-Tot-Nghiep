@@ -1,13 +1,22 @@
 #!/usr/bin/env python3
 """
-Sinh ảnh demo giao diện HUD camera (HUDRenderer) cho các trạng thái hoạt động:
+Sinh ảnh minh hoạ giao diện HUD camera (HUDRenderer) cho các trạng thái hoạt động:
 1. Chế độ Quan sát bình thường (Observation - Low Risk)
 2. Cảnh báo mức độ Chú ý (Medium Risk)
 3. Cảnh báo Nguy cơ cao khi đang phát âm thanh (High Risk + Speaking)
 4. Màn hình chờ kết nối camera (Loading / No Camera)
+5. Dữ liệu độ sâu cũ: nhãn "CHUA XAC DINH" (UNDETERMINED), không phải "nguy cơ thấp"
+6. Đang ở chế độ đọc chữ (OCR): vật nguy cơ cao vẫn có tiếng bíp (HUD "CB BIP")
+
+Ảnh camera và độ sâu là ảnh tổng hợp; nhãn độ gần dùng đúng chuỗi của app ở chế độ độ sâu metric
+(ROIExtractor.describe(..., metric=True): "ở rất gần", "ở gần", "cách vài bước", "ở xa").
+Số FPS/độ trễ trên HUD KHÔNG được bịa: mặc định để trống (0); muốn hiện số thật thì truyền
+--metrics-json là file kết quả của eval_app_e2e.py (lấy khoá final_metrics). Hình cho bài báo nên
+ưu tiên ảnh chụp màn hình app thật (python app.py --source 0).
 """
 
-import os
+import argparse
+import json
 import sys
 import time
 from pathlib import Path
@@ -22,7 +31,13 @@ from src.contracts.frame_packet import FramePacket
 from src.contracts.detection import Detection, DetectionResult, BoundingBox
 from src.contracts.depth_map import DepthMap, DepthRepresentation
 from src.contracts.risk import RiskAssessment, RiskLevel, Direction, DataQuality
+from src.depth.roi_extractor import ROIExtractor
 from src.ui.hud_renderer import HUDRenderer
+
+
+def prox(score: float) -> str:
+    """Chuỗi độ gần đúng như app (độ sâu metric, ngưỡng 1,5 m <=> điểm 0,75)."""
+    return ROIExtractor.describe(score, metric=True)
 
 
 def create_synthetic_indoor_frame(width: int = 640, height: int = 480) -> np.ndarray:
@@ -63,28 +78,18 @@ def create_synthetic_indoor_frame(width: int = 640, height: int = 480) -> np.nda
 
 
 def create_synthetic_depth_map(width: int = 640, height: int = 480, frame_id: int = 1) -> DepthMap:
-    """Tạo bản đồ độ sâu relative tương ứng với không gian phòng."""
+    """Bản đồ độ sâu metric (mét, nhỏ = gần) tổng hợp tương ứng với không gian phòng."""
     vals = np.zeros((height, width), dtype=np.float32)
-
-    # Sàn nhà dốc từ xa lại gần (lớn hơn = gần hơn)
-    for y in range(height):
-        factor = y / float(height)
-        vals[y, :] = factor * 0.55
-
-    # Vùng người đứng (độ gần cao hơn ~0.78)
-    vals[170:370, 450:510] = 0.78
-
-    # Vùng bàn (độ gần vừa phải ~0.50)
-    vals[260:390, 230:420] = 0.50
-
-    # Vùng ghế sofa (độ gần ~0.35)
-    vals[230:380, 35:195] = 0.35
-
+    for y in range(height):  # sàn: xa ở trên (~6 m), gần ở dưới (~1 m)
+        vals[y, :] = 6.0 - 5.0 * (y / float(height))
+    vals[170:370, 450:510] = 1.2   # người
+    vals[260:390, 230:420] = 2.2   # bàn
+    vals[230:380, 35:195] = 3.0    # sofa
     mask = np.ones((height, width), dtype=bool)
     return DepthMap(
-        representation=DepthRepresentation.RELATIVE_DEPTH,
-        unit="relative",
-        near_is_larger=True,
+        representation=DepthRepresentation.METRIC_DEPTH,
+        unit="meters",
+        near_is_larger=False,
         values=vals,
         valid_mask=mask,
         frame_id=frame_id,
@@ -92,9 +97,24 @@ def create_synthetic_depth_map(width: int = 640, height: int = 480, frame_id: in
     )
 
 
+def load_metrics(path):
+    """final_metrics của eval_app_e2e.py; không có file thì để trống (HUD hiện 0)."""
+    if not path:
+        return {}
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    return data.get("final_metrics", data)
+
+
 def main():
-    out_dir = PROJECT_ROOT / "artifacts" / "hud_demo"
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--out-dir", default=str(PROJECT_ROOT / "artifacts" / "hud_demo"))
+    parser.add_argument("--metrics-json", default=None,
+                        help="File JSON của eval_app_e2e.py để hiện FPS/độ trễ đo thật")
+    args = parser.parse_args()
+    out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
+    metrics = load_metrics(args.metrics_json)
 
     renderer = HUDRenderer(target_width=800, target_height=600)
     cam_frame = create_synthetic_indoor_frame(640, 480)
@@ -122,9 +142,9 @@ def main():
         latency_ms=13.4
     )
     assess_obs = [
-        RiskAssessment(1, "ghế sofa", Direction.LEFT, RiskLevel.LOW, DataQuality.VALID, 0.35, "độ gần tương đối thấp", "vùng bên", now, now + 1.0),
-        RiskAssessment(2, "bàn ăn", Direction.CENTER, RiskLevel.LOW, DataQuality.VALID, 0.40, "độ gần tương đối trung bình", "vùng giữa", now, now + 1.0),
-        RiskAssessment(3, "người", Direction.RIGHT, RiskLevel.LOW, DataQuality.VALID, 0.30, "ở xa", "vùng bên", now, now + 1.0)
+        RiskAssessment(1, "ghế sofa", Direction.LEFT, RiskLevel.LOW, DataQuality.VALID, 0.35, prox(0.35), "vùng bên", now, now + 1.0),
+        RiskAssessment(2, "bàn ăn", Direction.CENTER, RiskLevel.LOW, DataQuality.VALID, 0.40, prox(0.40), "vùng giữa", now, now + 1.0),
+        RiskAssessment(3, "người", Direction.RIGHT, RiskLevel.LOW, DataQuality.VALID, 0.30, prox(0.30), "vùng bên", now, now + 1.0)
     ]
     snap_obs = {
         "packet": packet,
@@ -132,7 +152,7 @@ def main():
         "depth": depth_map,
         "assessments": assess_obs,
         "mode": "OBSERVATION",
-        "metrics": {"fps": 28.5, "detection": {"p50": 13.8, "p95": 14.5}, "depth": {"p50": 63.2, "p95": 82.0}},
+        "metrics": metrics,
         "is_speaking": False
     }
     img_obs = renderer.render(snap_obs)
@@ -149,7 +169,7 @@ def main():
         latency_ms=13.7
     )
     assess_med = [
-        RiskAssessment(4, "ghế", Direction.CENTER, RiskLevel.MEDIUM, DataQuality.VALID, 0.58, "độ gần tương đối trung bình", "vùng giữa", now, now + 1.0)
+        RiskAssessment(4, "ghế", Direction.CENTER, RiskLevel.MEDIUM, DataQuality.VALID, 0.58, prox(0.58), "vùng giữa", now, now + 1.0)
     ]
     snap_med = {
         "packet": packet,
@@ -157,7 +177,7 @@ def main():
         "depth": depth_map,
         "assessments": assess_med,
         "mode": "OBSERVATION",
-        "metrics": {"fps": 27.2, "detection": {"p50": 13.9, "p95": 14.8}, "depth": {"p50": 64.0, "p95": 85.0}},
+        "metrics": metrics,
         "is_speaking": False
     }
     img_med = renderer.render(snap_med)
@@ -174,7 +194,7 @@ def main():
         latency_ms=14.1
     )
     assess_high = [
-        RiskAssessment(5, "người", Direction.CENTER, RiskLevel.HIGH, DataQuality.VALID, 0.82, "độ gần tương đối cao", "độ gần cao ở giữa", now, now + 1.0)
+        RiskAssessment(5, "người", Direction.CENTER, RiskLevel.HIGH, DataQuality.VALID, 0.82, prox(0.82), "trong hành lang, ≤ 1,5 m", now, now + 1.0)
     ]
     snap_high = {
         "packet": packet,
@@ -182,7 +202,7 @@ def main():
         "depth": depth_map,
         "assessments": assess_high,
         "mode": "OBSERVATION",
-        "metrics": {"fps": 26.8, "detection": {"p50": 14.1, "p95": 15.2}, "depth": {"p50": 64.5, "p95": 86.0}},
+        "metrics": metrics,
         "is_speaking": True
     }
     img_high = renderer.render(snap_high)
@@ -196,14 +216,39 @@ def main():
         "depth": None,
         "assessments": [],
         "mode": "OBSERVATION",
-        "metrics": {"fps": 0.0},
+        "metrics": metrics,
         "is_speaking": False
     }
     img_loading = renderer.render(snap_loading)
     cv2.imwrite(str(out_dir / "04_no_camera_loading.png"), img_loading)
     print(f"[OK] Đã lưu: {out_dir / '04_no_camera_loading.png'}")
 
-    # 5. Đo hiệu năng Render độc lập (Benchmark 150 frames)
+    # 5. Dữ liệu độ sâu cũ (STALE): mọi vật là UNDETERMINED -> "CHUA XAC DINH", không phải "nguy cơ thấp"
+    assess_stale = [
+        RiskAssessment(1, "ghế sofa", Direction.LEFT, RiskLevel.UNDETERMINED, DataQuality.STALE, 0.0, "chưa rõ",
+                       "dữ liệu độ sâu cũ", now, now + 1.0),
+        RiskAssessment(2, "bàn ăn", Direction.CENTER, RiskLevel.UNDETERMINED, DataQuality.STALE, 0.0, "chưa rõ",
+                       "dữ liệu độ sâu cũ", now, now + 1.0),
+    ]
+    snap_stale = {
+        "packet": packet, "detection": det_obs, "depth": depth_map, "assessments": assess_stale,
+        "mode": "DEGRADED", "selected_mode": "WARNING", "safety_alerts_enabled": True,
+        "health_problem": "depth", "metrics": metrics, "is_speaking": True,
+    }
+    cv2.imwrite(str(out_dir / "05_undetermined_stale.png"), renderer.render(snap_stale))
+    print(f"[OK] Đã lưu: {out_dir / '05_undetermined_stale.png'}")
+
+    # 6. Đang đọc chữ (OCR): lời cảnh báo tạm tắt, vật nguy cơ cao vẫn có tiếng bíp (HUD "CB BIP")
+    snap_ocr = {
+        "packet": packet, "detection": det_high, "depth": depth_map, "assessments": assess_high,
+        "mode": "OCR", "selected_mode": "OCR", "on_demand_active": True, "safety_alerts_enabled": True,
+        "safety_alert_style": "earcon",
+        "metrics": metrics, "is_speaking": True,
+    }
+    cv2.imwrite(str(out_dir / "06_ocr_high_alert_on.png"), renderer.render(snap_ocr))
+    print(f"[OK] Đã lưu: {out_dir / '06_ocr_high_alert_on.png'}")
+
+    # 7. Đo hiệu năng Render độc lập (Benchmark 150 frames)
     print("\nĐang đo hiệu năng kết xuất đồ họa (150 runs)...")
     latencies = []
     for _ in range(150):

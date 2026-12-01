@@ -33,7 +33,7 @@
 | Dừng lời nói/yêu cầu hiện tại | Nhấn `S` | Ngắt âm thanh, vô hiệu kết quả on-demand đang chờ; giữ chế độ hiện tại |
 | Thoát | Nhấn `ESC` | Dừng ứng dụng và đóng cửa sổ |
 
-Detection, depth và đánh giá nguy cơ tiếp tục hoạt động trong mọi chế độ. Chọn OCR/VQA tắt toàn bộ cảnh báo vật cản, kể cả HIGH; hoàn tất, lỗi hoặc thiếu ảnh đều không tự bật lại. Nhấn `C` để về chế độ Cảnh báo. MEDIUM/LOW chỉ là thông tin hiển thị, không phát âm thanh.
+Detection, depth và đánh giá nguy cơ tiếp tục hoạt động trong mọi chế độ. Khi bạn chọn đọc chữ (Space), hỏi đáp (Q) hoặc đọc tiền (M), lời cảnh báo tạm tắt để kết quả được đọc trọn; nếu có vật nguy cơ cao, bạn vẫn nghe **tiếng bíp kép** chồng lên giọng đọc — hãy dừng lại và kiểm tra bằng gậy. Đọc xong và loa im khoảng 8 giây, hệ thống tự nói "Đã bật lại cảnh báo" và về chế độ Cảnh báo. Mất camera hoặc dữ liệu độ sâu luôn được nói ra. Khi đọc chữ hoặc đọc tiền, tờ giấy/tờ tiền/điện thoại bạn cầm sát camera không gây tiếng bíp. Cấu hình ở `configs/app_config.yaml` → `safety` (`on_demand_high_alert`: `earcon` | `speech` | `off`; `auto_return_warning_sec`). Nhấn `C` để về chế độ Cảnh báo. MEDIUM/LOW chỉ là thông tin hiển thị, không phát âm thanh.
 
 Đây là bản mẫu phục vụ nghiên cứu và trình diễn. Mức nguy cơ thấp hoặc không có lời cảnh báo không xác nhận rằng đường đi an toàn. Các con số mét xuất hiện trên giao diện/lời đọc hiện là ước lượng theo quy tắc chưa hiệu chuẩn. Khi thử nghiệm, nên quan sát tại chỗ hoặc trong khu vực được kiểm soát, có người hỗ trợ khi cần; không dùng kết quả để thay thế phương tiện hỗ trợ di chuyển đang có.
 

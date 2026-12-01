@@ -29,7 +29,8 @@ from src.currency.currency_service import CurrencyService
 from src.ocr.image_quality import ImageQualityChecker
 from src.vqa.vqa_service import VQAService
 from src.runtime.system_coordinator import (
-    BUSY_TEXT, MODE_ANNOUNCEMENTS, STOPPING_TEXT, SystemCoordinator)
+    AUTO_RETURN_TEXT, BUSY_TEXT, LISTEN_INTERRUPTED_TEXT, MODE_ANNOUNCEMENTS, MODE_ANNOUNCEMENTS_EARCON,
+    MODE_ANNOUNCEMENTS_HIGH_ON, STOPPING_TEXT, SystemCoordinator)
 from src.speech.factory import build_speech_components
 from src.ui.hud_renderer import HUDRenderer
 from src.ui.app_runner import AppRunner
@@ -175,7 +176,9 @@ def main():
         tts_engine.warm_up()
         alert_names = [class_filter.get_vietnamese_name(c) for c in sorted(class_filter.alert_classes)]
         alert_names.append(GENERIC_OBSTACLE_NAME)
-        clip_texts = (list(MODE_ANNOUNCEMENTS.values()) + [BUSY_TEXT, STOPPING_TEXT]
+        clip_texts = (list(MODE_ANNOUNCEMENTS.values()) + list(MODE_ANNOUNCEMENTS_HIGH_ON.values())
+                      + list(MODE_ANNOUNCEMENTS_EARCON.values())
+                      + [BUSY_TEXT, STOPPING_TEXT, LISTEN_INTERRUPTED_TEXT, AUTO_RETURN_TEXT]
                       + CurrencyService.spoken_texts()
                       + AlertAggregator.alert_texts(alert_names))
         threading.Thread(target=tts_engine.prerender, args=(clip_texts,),
@@ -199,6 +202,7 @@ def main():
     voice_recorder, transcriber = build_speech_components(model_cfg, device)
 
     # 7. System Coordinator
+    safety_cfg = app_cfg.get("safety", {}) or {}
     coordinator = SystemCoordinator(
         camera_manager=camera,
         detector=detector,
@@ -212,7 +216,16 @@ def main():
         vqa_service=vqa_service,
         watchdog_timeout_sec=float(app_cfg.get("runtime", {}).get("watchdog_timeout_sec", 3.0)),
         voice_recorder=voice_recorder,
-        transcriber=transcriber
+        transcriber=transcriber,
+        # Cảnh báo HIGH ở OCR/VQA/tiền: earcon (mặc định) | speech | off. Khoá cũ
+        # high_alerts_in_on_demand (true -> speech, false -> off) vẫn được đọc nếu còn.
+        on_demand_high_alert=safety_cfg.get("on_demand_high_alert") or (
+            "speech" if safety_cfg.get("high_alerts_in_on_demand") else
+            "off" if safety_cfg.get("high_alerts_in_on_demand") is False else "earcon"),
+        auto_return_warning_sec=float(safety_cfg.get("auto_return_warning_sec", 8.0) or 0.0),
+        reading_mode_ignored_alerts=[
+            GENERIC_OBSTACLE_NAME if c == "generic" else class_filter.get_vietnamese_name(c)
+            for c in safety_cfg.get("reading_mode_ignore_classes", [])]
     )
 
     # 8. App Runner
