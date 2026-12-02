@@ -8,6 +8,8 @@
   02_tach_yeu_to.png         warning_nyu_labeled.json      precision-recall của các biến thể ablation
   03_guardrail.png           guardrail_*_khi_sua.json      tỉ lệ chặn đúng trước/sau sửa, KTC Wilson
   04_dong_thoi_gian_ocr.png  kiem_thu_ocr_bip_app_that.json  dòng thời gian app thật khi đọc chữ
+  05_do_tre_dau_cuoi.png     do_tre_dau_cuoi_iphone.json   chặng độ trễ (trung vị) + 30 lượt đầu-cuối
+  06_nang_luong.png          nang_luong_{app,nen}.json     công suất cả máy theo thời gian: app vs nền
 Màu: bảng tham chiếu của skill dataviz (xanh #257de0, cam #f47230, đã kiểm tra mù màu); số luôn được
 ghi trên hình vì cam có tương phản < 3:1 với nền trắng.
 """
@@ -23,6 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stats import wilson_ci  # noqa: E402
 
 BLUE, ORANGE = "#257de0", "#f47230"
+SLOTS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac"]   # thứ tự cố định, đã chạy validate_palette
 INK, INK2, GRID, GRAY = "#191919", "#666666", "#e6e6e6", "#9c9c9c"
 plt.rcParams.update({
     "font.size": 10, "axes.edgecolor": GRAY, "axes.labelcolor": INK, "xtick.color": INK2,
@@ -190,6 +193,75 @@ def fig_timeline(d, out):
     return True
 
 
+def fig_latency(d, out):
+    st = d["chang_ms"]
+    parts = [("Màn hình → camera nhận khung", st["man_hinh_den_camera"]["p50"]),
+             ("Camera → FSM ra HIGH (YOLO, chờ ảnh độ sâu mới)", st["camera_den_fsm_high"]["p50"]),
+             ("Lệnh phát → mẫu đầu ra DAC", st["lenh_phat_den_dac"]["p50"]),
+             ("DAC → micro nghe thấy (DSP loa/micro)", st["dac_den_micro"]["p50"]),
+             ("Tiếng chuông → bắt đầu lời", st["chuong_den_loi"]["p50"])]
+    rows = [r for r in d["cac_luot"] if r["hop_le"] and r["dau_cuoi_ms"] is not None]
+    fig, (ax, bx) = plt.subplots(2, 1, figsize=(10, 5.6), sharex=True, gridspec_kw={"height_ratios": [1, 1.25]})
+    x = 0.0
+    for (name, v), c in zip(parts, SLOTS):
+        ax.barh(0, v, left=x, height=0.5, color=c, edgecolor="white", linewidth=2, label=f"{name}: {vn(v, 0)} ms")
+        if v >= 60:
+            ax.text(x + 6, 0, vn(v, 0), va="center", ha="left", fontsize=9, color="white" if c == BLUE else INK)
+        x += v
+    for key, lab, ha in (("dau_cuoi_ms", "đo trực tiếp: nghe chuông", "right"),
+                         ("dau_cuoi_bat_dau_loi_ms", "đo trực tiếp: bắt đầu nghe lời", "left")):
+        m = d[key]["p50"]
+        ax.plot([m, m], [-0.32, 0.32], color=INK, lw=1.5)
+        ax.text(m + (8 if ha == "left" else -8), -0.36, f"{lab} {vn(m, 0)} ms", ha=ha, va="top", fontsize=8.5,
+                color=INK)
+    ax.set_ylim(-0.75, 0.45)
+    ax.set_yticks([])
+    ax.grid(axis="y", visible=False)
+    ax.legend(loc="upper left", bbox_to_anchor=(0, -0.35), ncol=2, fontsize=8.5, handlelength=1.2)
+    ax.set_title("Độ trễ đầu–cuối với camera thật và loa thật: trung vị từng chặng (30 lượt)", loc="left", fontsize=10)
+    # Khoá tóm tắt và khoá từng lượt khác tên cho phần "lời" (dau_cuoi_bat_dau_loi_ms / dau_cuoi_loi_ms).
+    for i, (key, rkey) in enumerate((("dau_cuoi_ms", "dau_cuoi_ms"), ("dau_cuoi_bat_dau_loi_ms", "dau_cuoi_loi_ms"))):
+        vals = sorted(r[rkey] for r in rows if r.get(rkey) is not None)
+        y = 1 - i
+        jitter = [((k % 5) - 2) * 0.05 for k in range(len(vals))]
+        bx.scatter(vals, [y + j for j in jitter], s=36, color=SLOTS[i], zorder=3,
+                   edgecolor="white", linewidth=1.5)
+        stv = d[key]
+        bx.plot([stv["p50"]] * 2, [y - 0.25, y + 0.25], color=INK, lw=2)
+        bx.text(stv["p95"] + 12, y, f"trung vị {vn(stv['p50'], 0)} ms [KTC {vn(stv['ktc95_trung_vi'][0], 0)}; "
+                f"{vn(stv['ktc95_trung_vi'][1], 0)}], p95 {vn(stv['p95'], 0)} ms", va="center", fontsize=8.5)
+    bx.set_yticks([1, 0], ["Nghe tiếng chuông", "Bắt đầu nghe lời"])
+    bx.set_ylim(-0.6, 1.6)
+    bx.set_xlim(0, 1000)
+    bx.set_xlabel("Thời gian từ lúc ảnh người hiện lên trước camera (ms)")
+    bx.grid(axis="y", visible=False)
+    bx.set_title("Từng lượt (mỗi chấm một lượt, vạch đen = trung vị)", loc="left", fontsize=10)
+    fig.tight_layout()
+    fig.savefig(out)
+    plt.close(fig)
+    return True
+
+
+def fig_energy(app, nen, out):
+    fig, ax = plt.subplots(figsize=(10, 3.8))
+    for d, c, lab in ((app, BLUE, "App chạy (camera FaceTime, chế độ Cảnh báo)"), (nen, ORANGE, "Nền: app tắt")):
+        if not d:
+            continue
+        pts = [(s["t_s"] / 60, s["ioreg"]["cong_suat_xa_W"]) for s in d["mau_pin"] if s.get("ioreg")]
+        ax.plot([p[0] for p in pts], [p[1] for p in pts], color=c, lw=2, label=lab)
+        m = d["cong_suat_ca_may_W"]["trung_binh"]
+        ax.axhline(m, color=c, lw=1, ls="--")
+        ax.text(pts[-1][0] + 0.3, m, f"TB {vn(m, 1)} W", va="center", fontsize=9, color=INK)
+    ax.set_xlabel("Phút")
+    ax.set_ylabel("Công suất cả máy (W)")
+    ax.set_ylim(bottom=0)
+    ax.legend(loc="upper right", fontsize=9)
+    ax.set_title("Công suất MacBook Pro M1 (đo từ cảm biến pin, rút sạc, màn hình luôn sáng)", loc="left", fontsize=10)
+    fig.savefig(out)
+    plt.close(fig)
+    return True
+
+
 def main():
     d = sys.argv[1]
     out = os.path.join(d, "hinh")
@@ -214,6 +286,13 @@ def main():
     pt = os.path.join(d, "kiem_thu_ocr_bip_app_that.json")
     if os.path.exists(pt) and fig_timeline(load(pt), os.path.join(out, "04_dong_thoi_gian_ocr.png")):
         made.append("04_dong_thoi_gian_ocr.png")
+    pl = os.path.join(d, "do_tre_dau_cuoi_iphone.json")
+    if os.path.exists(pl) and fig_latency(load(pl), os.path.join(out, "05_do_tre_dau_cuoi.png")):
+        made.append("05_do_tre_dau_cuoi.png")
+    pe, pn = os.path.join(d, "nang_luong_app.json"), os.path.join(d, "nang_luong_nen.json")
+    if os.path.exists(pe) and fig_energy(load(pe), load(pn) if os.path.exists(pn) else None,
+                                         os.path.join(out, "06_nang_luong.png")):
+        made.append("06_nang_luong.png")
     print("Đã vẽ:", ", ".join(made) or "(không có file kết quả phù hợp)")
 
 

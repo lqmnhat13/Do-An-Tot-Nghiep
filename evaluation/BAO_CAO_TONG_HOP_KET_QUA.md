@@ -17,6 +17,159 @@ Quy ước: KTC 95% = khoảng tin cậy 95%; viết dạng "0,59 [0,52; 0,64]".
 
 ---
 
+## Lượt 2026-12-02: độ trễ đầu–cuối (camera thật, TTS thật), phần cứng đích, năng lượng, trọng lượng
+
+Trả lời ý (7) của phản biện: *"Độ trễ đầu-cuối từ lúc vật xuất hiện đến khi người dùng nghe cảnh báo chưa
+được đo (TTS mô phỏng) … nên nêu rõ cấu hình phần cứng đích thực tế … và tính khả thi về năng
+lượng/trọng lượng."*
+
+- **Máy:** MacBook Pro 13 inch M1 (MacBookPro17,1), 16 GB, macOS 27, env conda `ai-macbook`. Loa và micro
+  trong của MacBook, âm lượng 51 %.
+- **Camera:** iPhone 15 Plus qua Continuity Camera (không dây, 1280×720, 30 fps). Camera FaceTime HD trong
+  máy chỉ dùng để so sánh.
+- **Mã:** nhánh `main`. App **không đổi** so với lượt 2026-12-01; chỉ thêm và sửa script đo
+  (`scripts/do_tre_dau_cuoi_that.py`, `scripts/do_tre_am_thanh.py`, `scripts/do_nang_luong.py`).
+- **Thư mục số liệu:** `evaluation/results/real_data/2026-12-02/` (mục lục và cách bố trí đo trong `README.md`
+  của thư mục).
+
+### Tóm tắt: số nào thay số nào trong khoá luận
+
+| Nội dung | Số cũ trong bài | Số mới nên dùng | Ghi chú |
+|---|---|---|---|
+| Độ trễ đầu–cuối: vật xuất hiện → nghe **tiếng chuông cảnh báo** | chưa đo (TTS mô phỏng) | **404 ms [364; 422]**, p95 461 ms | 30/30 lượt hợp lệ, app thật, camera iPhone, loa thật, đo bằng micro |
+| Vật xuất hiện → **bắt đầu nghe câu** "người phía trước" | chưa đo | 566 ms [525; 584], p95 623 ms | Chuông phát trước, câu nói sau chuông ~161 ms |
+| Độ trễ phát của TTS (lệnh phát → nghe thấy) | mô phỏng | clip dựng sẵn **72 ms**; tiếng bíp 58 ms; gọi `say` trực tiếp 867 ms | Chứng minh việc dựng sẵn câu cảnh báo bớt ~0,8 s |
+| Độ trễ camera (màn hình → khung hình) | chưa có | iPhone 101 ms [98; 106]; FaceTime 84 ms [74; 94] | |
+| Cấu hình phần cứng đích | chưa nêu rõ | **MacBook Pro M1 trong ba lô + iPhone 15 Plus đeo ngực làm camera** | Xem mục 2 |
+| Khối lượng mang theo | chưa nêu | **≈ 1,6 kg** (máy 1,4 kg + iPhone 0,2 kg), chưa gồm ba lô và giá đeo | Theo thông số nhà sản xuất |
+| Công suất khi chạy app | chưa đo | **≈ 18 W cả máy** (16,9–19,9 W), đo **sơ bộ** 10,4 phút | Chưa có số nền; xem mục 3 |
+| Thời gian chạy bằng pin | chưa đo | **≈ 2,6 giờ** (pin máy đo, đã chai còn 80 %); ≈ 3,2 giờ nếu pin mới | Suy từ công suất và dung lượng pin |
+
+### Kết quả 1. Độ trễ đầu–cuối với camera thật và TTS thật
+
+![Độ trễ đầu–cuối](results/real_data/2026-12-02/hinh/05_do_tre_dau_cuoi.png)
+
+`hinh/05_do_tre_dau_cuoi.png`, số liệu: `do_tre_dau_cuoi_iphone.json` (+ nhật ký mốc từng khung
+`do_tre_dau_cuoi_iphone_su_kien.jsonl`). Lệnh: `python scripts/do_tre_dau_cuoi_that.py dau-cuoi --cam 1 --lan 30`.
+
+**Cách đo (để viết phần Phương pháp):**
+1. iPhone đặt cách màn hình MacBook 15–20 cm, màn hình phủ kín khung hình. Màn hình hiện **ảnh hành lang
+   trống** 6–9 s (app không cảnh báo), rồi đổi sang **ảnh có người** trong 3 s (app ra mức HIGH "người").
+   Không dùng nền đen vì mô hình độ sâu coi khung tối là vật cản rất gần.
+2. App chạy đầy đủ như khi dùng thật: YOLOv8s → ByteTrack → Depth Anything V2 → đồng bộ → FSM → hàng đợi âm
+   thanh → loa. Các mốc thời gian dùng chung đồng hồ `time.monotonic()` của macOS.
+3. Thời điểm "nghe thấy" lấy từ micro: so khớp (tương quan chéo chuẩn hoá) bản thu với đúng tệp âm thanh app
+   đã phát. Mốc micro được kiểm định so với mốc phần cứng của loa (DAC): lệch ổn định, độ lệch chuẩn 3,4 ms
+   (`kiem_dinh_micro.json`).
+4. Loại lượt nếu có âm thanh phát trong 4 s trước khi hiện ảnh (vì khoảng cách tối thiểu giữa hai cảnh báo
+   3,5 s có thể làm hoãn cảnh báo). Kết quả: **0/30 lượt bị loại**.
+
+**Kết quả (30 lượt):**
+
+| Mốc (tính từ lúc ảnh người hiện lên) | Trung vị | KTC 95 % trung vị | p95 | Nhỏ nhất – lớn nhất |
+|---|---|---|---|---|
+| Âm thanh bắt đầu ra loa (mốc DAC) | 367 ms | [327; 385] | 424 ms | 290 – 435 ms |
+| **Nghe thấy tiếng chuông cảnh báo** | **404 ms** | **[364; 422]** | **461 ms** | 330 – 473 ms |
+| Bắt đầu nghe câu "người phía trước" | 566 ms | [525; 584] | 623 ms | 489 – 634 ms |
+
+**Tách theo chặng (trung vị):**
+
+| Chặng | Thời gian | Giải thích |
+|---|---|---|
+| Màn hình → camera iPhone nhận khung hình | 129 ms | Gồm độ trễ hiển thị của màn hình, phơi sáng, truyền không dây, giải mã |
+| Camera → FSM xếp "người" ở mức HIGH | 206 ms | YOLO + chờ ảnh độ sâu mới (độ sâu chạy ~8 Hz) + đồng bộ + FSM. Riêng xử lý khung cho kết quả HIGH: 114 ms |
+| FSM → lệnh phát âm | 0,4 ms | |
+| Lệnh phát → mẫu âm thanh đầu ra DAC | 21 ms | Luồng âm thanh luôn mở, clip dựng sẵn |
+| DAC → micro thu được | 38 ms | Xử lý âm thanh của loa/micro MacBook |
+| Tiếng chuông → bắt đầu câu nói | 161 ms | Độ dài tiếng chuông |
+
+**Ý nghĩa với người đi bộ:** ở tốc độ 1,0–1,4 m/s, trong 404 ms người dùng đi thêm 0,40–0,57 m (p95:
+0,46–0,65 m) trước khi nghe chuông. Ngưỡng cảnh báo HIGH là ≤ 1,5 m, nên khi nghe chuông người dùng còn
+khoảng 0,9–1,1 m tới vật. Khi nghe xong tên vật (566 ms) thì còn khoảng 0,7–0,9 m.
+
+**Độ trễ phát của TTS** (`do_tre_loa_tts.json`, 15 lượt mỗi loại, loa MacBook):
+
+| Cách phát | Trung vị | p95 |
+|---|---|---|
+| Clip câu cảnh báo dựng sẵn (app dùng cách này) | 72 ms | 77 ms |
+| Tiếng bíp (cảnh báo khi đang OCR/VQA/đọc tiền) | 58 ms | – |
+| Gọi `say` trực tiếp (không dựng sẵn) | 867 ms | 871 ms |
+
+**Độ trễ riêng của camera** (nháy đen/trắng trên màn hình, 30 lượt):
+
+| Camera | Trung vị | KTC 95 % | p95 | Lượt bắt được |
+|---|---|---|---|---|
+| iPhone 15 Plus (Continuity Camera) | 101 ms | [98; 106] | 113 ms | 30/30 |
+| FaceTime HD trong máy (tắt đèn phòng) | 84 ms | [74; 94] | 241 ms | 25/30 |
+
+Số 101 ms ở đây khác 129 ms trong bảng chặng vì hai phép đo dùng tiêu chí phát hiện đổi khung khác nhau
+(nháy toàn màn hình so với đổi ảnh trên lưới 8×8). Lượt FaceTime khi bật đèn phòng cho dữ liệu không dùng
+được (chỉ bắt 12/30), đã loại (`…_KHONG_DUNG.json`).
+
+**Gợi ý viết:** "Độ trễ đầu–cuối được đo trên hệ thống thật, gồm camera, toàn bộ pipeline và loa, bằng
+micro thu lại âm thanh cảnh báo. Qua 30 lượt, thời gian từ lúc vật xuất hiện trước camera đến lúc người dùng
+nghe tiếng chuông cảnh báo có trung vị 404 ms (KTC 95 %: 364–422 ms; p95: 461 ms). Tên vật bắt đầu được đọc
+sau 566 ms. Phần lớn độ trễ nằm ở camera (khoảng 130 ms) và xử lý phát hiện–độ sâu (khoảng 200 ms); phát âm
+thanh chỉ mất khoảng 60 ms nhờ câu cảnh báo được dựng sẵn (gọi bộ tổng hợp giọng nói trực tiếp mất 867 ms).
+Ở tốc độ đi bộ 1,0–1,4 m/s, người dùng đi thêm khoảng 0,4–0,6 m trước khi nghe cảnh báo, vẫn còn khoảng
+1 m so với ngưỡng cảnh báo 1,5 m."
+
+### Kết quả 2. Cấu hình phần cứng đích và khối lượng
+
+| Thành phần | Thiết bị | Vai trò | Khối lượng |
+|---|---|---|---|
+| Máy tính | MacBook Pro 13 inch M1, 16 GB, đặt trong ba lô | Chạy toàn bộ mô hình (MPS/MLX/Apple Vision), không cần mạng | 1,4 kg |
+| Camera | iPhone 15 Plus gắn giá đeo ngực, nối không dây qua Continuity Camera | Cung cấp khung hình 1280×720, 30 fps | 0,201 kg |
+| Âm thanh | Loa của máy (khi đo) | Phát cảnh báo | – |
+| **Tổng** | | | **≈ 1,6 kg** (chưa gồm ba lô, giá đeo) |
+
+**Gợi ý viết:** "Nguyên mẫu chạy trên MacBook Pro 13 inch M1 16 GB đặt trong ba lô; camera là iPhone 15 Plus
+đeo ngang ngực, truyền hình không dây qua Continuity Camera. Tổng khối lượng thiết bị mang theo khoảng
+1,6 kg. Cấu hình này phù hợp để thử nghiệm và chứng minh khả năng chạy hoàn toàn cục bộ, nhưng chưa thực tế
+khi dùng hằng ngày vì khối lượng và việc phải mang máy tính. Hướng triển khai là chạy trực tiếp trên điện
+thoại (Core ML), khi đó khối lượng chỉ còn khoảng 0,2 kg; iPhone dòng Pro còn có cảm biến LiDAR cho độ sâu thật."
+
+### Kết quả 3. Năng lượng (đo sơ bộ)
+
+Số liệu: `nang_luong_so_bo.json`. Công suất xả của **cả máy** (gồm màn hình) đọc từ cảm biến pin
+(`ioreg AppleSmartBattery`), rút sạc, màn hình luôn sáng, app chạy ở chế độ Cảnh báo, không mở cửa sổ.
+
+| Lượt | Camera | Thời gian | Công suất trung bình | Khoảng | Pin |
+|---|---|---|---|---|---|
+| 1 | FaceTime trong máy | 5,5 phút | 18,6 W | 17,2 – 19,9 W | 37 % → 32 % |
+| 2 | iPhone (cấu hình đích) | 4,9 phút | 17,9 W | 16,9 – 19,4 W | 29 % → 25 % |
+| **Gộp** | | **10,4 phút** | **≈ 18 W** | 16,9 – 19,9 W | |
+
+**Suy ra thời gian chạy:** pin máy đo đã qua 704 chu kỳ, còn 4086/5103 mAh (≈ 80 %), tức khoảng 46,6 Wh →
+**chạy được khoảng 2,6 giờ** từ 100 % (≈ 38–40 % pin mỗi giờ). Với pin mới (58,2 Wh) là khoảng 3,2 giờ.
+
+**Gợi ý viết:** "Đo sơ bộ trong khoảng 10 phút ở chế độ Cảnh báo, rút sạc, màn hình sáng: cả máy tiêu thụ
+khoảng 18 W (16,9–19,9 W). Với pin 58,2 Wh của máy, hệ thống chạy được khoảng 3 giờ (2,6 giờ trên máy thử
+nghiệm có pin đã chai còn 80 %). Con số này đủ cho một buổi thử nghiệm hoặc một chuyến đi ngắn, nhưng chưa
+đủ cho cả ngày; khi máy để trong ba lô thì màn hình có thể tắt, nên mức tiêu thụ thực tế thấp hơn."
+
+### Chưa đo / hạn chế cần ghi trong khoá luận
+
+- **Năng lượng chỉ là đo sơ bộ:** tổng 10,4 phút (hai lượt ngắn), bắt đầu ở mức pin thấp (37 % và 29 %),
+  **chưa đo lượt nền** khi app tắt, nên chưa tách được phần công suất do riêng app. Màn hình luôn sáng khi đo.
+  Chưa đo pin tiêu hao của iPhone khi làm camera. Muốn đo đủ: sạc đầy, rồi
+  `python scripts/do_nang_luong.py --phut 30 --nhan app` và `--phut 10 --nhan nen` (xem `CLI.md`).
+- **Âm thanh đo bằng loa của MacBook.** Nếu người dùng đeo tai nghe Bluetooth thì độ trễ tăng thêm (thường
+  vài trăm ms, **chưa đo**). Tai nghe có dây hoặc truyền xương có dây gần như không thêm độ trễ.
+- **Kích thích là ảnh trên màn hình**, không phải vật thật tiến lại gần; độ trễ hiển thị của màn hình (≤ 1
+  khung quét 60 Hz) đã nằm trong số đo nên số đo hơi lớn hơn độ trễ thật. Chỉ đo với vật "người".
+- Số đo trong phòng, ánh sáng ổn định; ngoài trời hoặc thiếu sáng chưa đo.
+
+### Sửa lỗi trong công cụ đo cũ (để không trích số sai)
+
+- Câu "đã tự kiểm định thời gian (lệch ≈ 10–20 ms)" về `scripts/do_tre_am_thanh.py` trong tài liệu trả lời
+  phản biện cũ **là sai**: công cụ cũ lấy mốc micro theo độ trễ danh nghĩa, sớm khoảng 210 ms. Nay đã dùng
+  mốc phần cứng ADC/DAC và kiểm định lại.
+- Cách đo cũ dùng nền đen (gây cảnh báo "vật cản" giả) và ngưỡng âm lượng (bỏ lỡ 6/15 clip lời trong phòng
+  có quạt). Số liệu chính thức dùng `scripts/do_tre_dau_cuoi_that.py`.
+
+---
+
 ## Lượt 2026-12-01: trả lời phản biện SSRC 444
 
 - **Máy:** MacBook Pro 13 inch M1 (MacBookPro17,1), 16 GB, macOS 27, env conda `ai-macbook`.

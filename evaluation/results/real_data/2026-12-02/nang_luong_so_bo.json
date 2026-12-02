@@ -1,0 +1,395 @@
+{
+ "mo_ta": "Đo năng lượng SƠ BỘ (lượt ngắn, bị dừng sớm; dựng lại từ log chữ của scripts/do_nang_luong.py vì script chỉ ghi JSON ở cuối lượt). Công suất xả của CẢ MÁY từ cảm biến pin (ioreg AppleSmartBattery), rút sạc, màn hình luôn sáng (caffeinate -d), app chạy --no-gui ở chế độ Cảnh báo. CHƯA có lượt nền (app tắt).",
+ "may": "MacBook Pro 13 inch M1 16 GB (MacBookPro17,1)",
+ "pin": {
+  "dung_luong_thiet_ke_mAh": 5103,
+  "dung_luong_day_hien_tai_mAh": 4086,
+  "so_chu_ky": 704,
+  "ap_danh_dinh_V": 11.4,
+  "nang_luong_day_hien_tai_Wh": 46.6,
+  "nang_luong_thiet_ke_Wh": 58.2,
+  "ghi_chu": "Pin đã chai: còn ~80 % dung lượng thiết kế sau 704 chu kỳ. ioreg chỉ cập nhật công suất mỗi ~20–60 s nên nhiều mẫu liền nhau trùng giá trị."
+ },
+ "khoi_luong_kg": {
+  "macbook_pro_13_m1": 1.4,
+  "iphone_15_plus": 0.201,
+  "tong_xap_xi": 1.6,
+  "nguon": "thông số nhà sản xuất; chưa gồm ba lô và giá đeo ngực"
+ },
+ "cac_luot": [
+  {
+   "ten": "iphone_2026-12-02_20h45",
+   "camera": "iPhone 15 Plus qua Continuity Camera (index 1, 1280x720)",
+   "thoi_gian_do_s": 291,
+   "so_mau": 30,
+   "cong_suat_ca_may_W": {
+    "trung_binh": 17.85,
+    "nho_nhat": 16.8823,
+    "lon_nhat": 19.425357
+   },
+   "pin_phan_tram": {
+    "dau": 29,
+    "cuoi": 25
+   },
+   "uoc_luong_gio_chay_tu_100": {
+    "pin_hien_tai": 2.6,
+    "pin_moi": 3.3
+   },
+   "uoc_luong_phan_tram_pin_moi_gio_pin_hien_tai": 38,
+   "mau_pin": [
+    {
+     "t_s": 0,
+     "pin_phan_tram": 29,
+     "cong_suat_xa_W": 17.23022
+    },
+    {
+     "t_s": 10,
+     "pin_phan_tram": 29,
+     "cong_suat_xa_W": 17.23022
+    },
+    {
+     "t_s": 20,
+     "pin_phan_tram": 29,
+     "cong_suat_xa_W": 16.8823
+    },
+    {
+     "t_s": 30,
+     "pin_phan_tram": 28,
+     "cong_suat_xa_W": 17.384495
+    },
+    {
+     "t_s": 40,
+     "pin_phan_tram": 28,
+     "cong_suat_xa_W": 17.384495
+    },
+    {
+     "t_s": 50,
+     "pin_phan_tram": 28,
+     "cong_suat_xa_W": 17.384495
+    },
+    {
+     "t_s": 60,
+     "pin_phan_tram": 28,
+     "cong_suat_xa_W": 17.384495
+    },
+    {
+     "t_s": 70,
+     "pin_phan_tram": 28,
+     "cong_suat_xa_W": 17.384495
+    },
+    {
+     "t_s": 80,
+     "pin_phan_tram": 28,
+     "cong_suat_xa_W": 17.38896
+    },
+    {
+     "t_s": 90,
+     "pin_phan_tram": 27,
+     "cong_suat_xa_W": 17.462718
+    },
+    {
+     "t_s": 100,
+     "pin_phan_tram": 27,
+     "cong_suat_xa_W": 17.462718
+    },
+    {
+     "t_s": 110,
+     "pin_phan_tram": 27,
+     "cong_suat_xa_W": 17.462718
+    },
+    {
+     "t_s": 120,
+     "pin_phan_tram": 27,
+     "cong_suat_xa_W": 17.462718
+    },
+    {
+     "t_s": 130,
+     "pin_phan_tram": 27,
+     "cong_suat_xa_W": 17.462718
+    },
+    {
+     "t_s": 140,
+     "pin_phan_tram": 27,
+     "cong_suat_xa_W": 17.462718
+    },
+    {
+     "t_s": 151,
+     "pin_phan_tram": 27,
+     "cong_suat_xa_W": 17.644436
+    },
+    {
+     "t_s": 161,
+     "pin_phan_tram": 27,
+     "cong_suat_xa_W": 17.644436
+    },
+    {
+     "t_s": 171,
+     "pin_phan_tram": 26,
+     "cong_suat_xa_W": 17.668722
+    },
+    {
+     "t_s": 181,
+     "pin_phan_tram": 26,
+     "cong_suat_xa_W": 17.668722
+    },
+    {
+     "t_s": 191,
+     "pin_phan_tram": 26,
+     "cong_suat_xa_W": 17.668722
+    },
+    {
+     "t_s": 201,
+     "pin_phan_tram": 26,
+     "cong_suat_xa_W": 17.668722
+    },
+    {
+     "t_s": 211,
+     "pin_phan_tram": 26,
+     "cong_suat_xa_W": 17.668722
+    },
+    {
+     "t_s": 221,
+     "pin_phan_tram": 26,
+     "cong_suat_xa_W": 17.668722
+    },
+    {
+     "t_s": 231,
+     "pin_phan_tram": 26,
+     "cong_suat_xa_W": 18.355524
+    },
+    {
+     "t_s": 241,
+     "pin_phan_tram": 26,
+     "cong_suat_xa_W": 18.355524
+    },
+    {
+     "t_s": 251,
+     "pin_phan_tram": 25,
+     "cong_suat_xa_W": 19.425357
+    },
+    {
+     "t_s": 261,
+     "pin_phan_tram": 25,
+     "cong_suat_xa_W": 19.425357
+    },
+    {
+     "t_s": 271,
+     "pin_phan_tram": 25,
+     "cong_suat_xa_W": 19.425357
+    },
+    {
+     "t_s": 281,
+     "pin_phan_tram": 25,
+     "cong_suat_xa_W": 19.425357
+    },
+    {
+     "t_s": 291,
+     "pin_phan_tram": 25,
+     "cong_suat_xa_W": 19.425357
+    }
+   ]
+  },
+  {
+   "ten": "facetime_2026-12-02_20h32",
+   "camera": "FaceTime HD trong máy (index 0)",
+   "thoi_gian_do_s": 331,
+   "so_mau": 34,
+   "cong_suat_ca_may_W": {
+    "trung_binh": 18.6,
+    "nho_nhat": 17.170725,
+    "lon_nhat": 19.908588
+   },
+   "pin_phan_tram": {
+    "dau": 37,
+    "cuoi": 32
+   },
+   "uoc_luong_gio_chay_tu_100": {
+    "pin_hien_tai": 2.5,
+    "pin_moi": 3.1
+   },
+   "uoc_luong_phan_tram_pin_moi_gio_pin_hien_tai": 40,
+   "mau_pin": [
+    {
+     "t_s": 0,
+     "pin_phan_tram": 37,
+     "cong_suat_xa_W": 19.57185
+    },
+    {
+     "t_s": 10,
+     "pin_phan_tram": 37,
+     "cong_suat_xa_W": 19.57185
+    },
+    {
+     "t_s": 20,
+     "pin_phan_tram": 37,
+     "cong_suat_xa_W": 19.57185
+    },
+    {
+     "t_s": 30,
+     "pin_phan_tram": 36,
+     "cong_suat_xa_W": 18.796674
+    },
+    {
+     "t_s": 40,
+     "pin_phan_tram": 36,
+     "cong_suat_xa_W": 18.796674
+    },
+    {
+     "t_s": 50,
+     "pin_phan_tram": 36,
+     "cong_suat_xa_W": 18.796674
+    },
+    {
+     "t_s": 60,
+     "pin_phan_tram": 36,
+     "cong_suat_xa_W": 18.796674
+    },
+    {
+     "t_s": 70,
+     "pin_phan_tram": 36,
+     "cong_suat_xa_W": 18.796674
+    },
+    {
+     "t_s": 80,
+     "pin_phan_tram": 36,
+     "cong_suat_xa_W": 18.796674
+    },
+    {
+     "t_s": 90,
+     "pin_phan_tram": 36,
+     "cong_suat_xa_W": 18.745433
+    },
+    {
+     "t_s": 100,
+     "pin_phan_tram": 36,
+     "cong_suat_xa_W": 18.745433
+    },
+    {
+     "t_s": 110,
+     "pin_phan_tram": 35,
+     "cong_suat_xa_W": 19.908588
+    },
+    {
+     "t_s": 120,
+     "pin_phan_tram": 35,
+     "cong_suat_xa_W": 19.908588
+    },
+    {
+     "t_s": 130,
+     "pin_phan_tram": 35,
+     "cong_suat_xa_W": 19.908588
+    },
+    {
+     "t_s": 140,
+     "pin_phan_tram": 35,
+     "cong_suat_xa_W": 19.908588
+    },
+    {
+     "t_s": 150,
+     "pin_phan_tram": 35,
+     "cong_suat_xa_W": 19.908588
+    },
+    {
+     "t_s": 161,
+     "pin_phan_tram": 35,
+     "cong_suat_xa_W": 19.908588
+    },
+    {
+     "t_s": 171,
+     "pin_phan_tram": 35,
+     "cong_suat_xa_W": 18.075099
+    },
+    {
+     "t_s": 181,
+     "pin_phan_tram": 35,
+     "cong_suat_xa_W": 18.075099
+    },
+    {
+     "t_s": 191,
+     "pin_phan_tram": 34,
+     "cong_suat_xa_W": 18.331635
+    },
+    {
+     "t_s": 201,
+     "pin_phan_tram": 34,
+     "cong_suat_xa_W": 18.331635
+    },
+    {
+     "t_s": 211,
+     "pin_phan_tram": 34,
+     "cong_suat_xa_W": 18.331635
+    },
+    {
+     "t_s": 221,
+     "pin_phan_tram": 34,
+     "cong_suat_xa_W": 18.331635
+    },
+    {
+     "t_s": 231,
+     "pin_phan_tram": 34,
+     "cong_suat_xa_W": 18.331635
+    },
+    {
+     "t_s": 241,
+     "pin_phan_tram": 34,
+     "cong_suat_xa_W": 18.331635
+    },
+    {
+     "t_s": 251,
+     "pin_phan_tram": 34,
+     "cong_suat_xa_W": 17.683861
+    },
+    {
+     "t_s": 261,
+     "pin_phan_tram": 34,
+     "cong_suat_xa_W": 17.683861
+    },
+    {
+     "t_s": 271,
+     "pin_phan_tram": 33,
+     "cong_suat_xa_W": 17.170725
+    },
+    {
+     "t_s": 281,
+     "pin_phan_tram": 33,
+     "cong_suat_xa_W": 17.170725
+    },
+    {
+     "t_s": 291,
+     "pin_phan_tram": 33,
+     "cong_suat_xa_W": 17.170725
+    },
+    {
+     "t_s": 301,
+     "pin_phan_tram": 33,
+     "cong_suat_xa_W": 17.170725
+    },
+    {
+     "t_s": 311,
+     "pin_phan_tram": 32,
+     "cong_suat_xa_W": 17.93064
+    },
+    {
+     "t_s": 321,
+     "pin_phan_tram": 32,
+     "cong_suat_xa_W": 17.93064
+    },
+    {
+     "t_s": 331,
+     "pin_phan_tram": 32,
+     "cong_suat_xa_W": 17.93064
+    }
+   ]
+  }
+ ],
+ "tong_hop": {
+  "thoi_gian_do_s": 622,
+  "cong_suat_trung_binh_W": 18.2,
+  "khoang_W": [
+   16.8823,
+   19.908588
+  ],
+  "uoc_luong_gio_chay_pin_hien_tai": 2.6,
+  "uoc_luong_gio_chay_pin_moi": 3.2
+ }
+}

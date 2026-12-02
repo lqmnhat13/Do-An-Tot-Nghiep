@@ -1,0 +1,236 @@
+{
+  "mo_ta": "Độ trễ màn hình -> camera (vẽ xong khung trắng -> khung hình camera đầu tiên sáng quá nửa bước)",
+  "camera": 1,
+  "do_phan_giai_yeu_cau": [
+    1280,
+    720
+  ],
+  "fps_do_duoc": 30.009127374603292,
+  "khoang_cach_khung_ms_p50": 33.296249457634985,
+  "do_tre_ms": {
+    "n": 30,
+    "p50": 100.8375835372135,
+    "p95": 113.3864123665262,
+    "trung_binh": 100.28379308059812,
+    "do_lech_chuan": 9.399375443205832,
+    "nho_nhat": 79.9121669260785,
+    "lon_nhat": 113.89999999664724,
+    "ktc95_trung_vi": [
+      97.6183780876454,
+      106.05443746317178
+    ]
+  },
+  "so_luot": 30,
+  "luot_khong_thay_doi_sang": 0,
+  "ghi_chu": "Gồm độ trễ hiển thị của màn hình MacBook và thời gian phơi sáng/truyền/giải mã của camera; chưa gồm thời gian chờ worker detection.",
+  "tham_so": {
+    "che_do": "camera",
+    "cam": 1,
+    "lan": 30,
+    "out": "evaluation/results/real_data/2026-12-02/do_tre_camera_iphone.json",
+    "log": null,
+    "nguon": null,
+    "thoi_luong": null,
+    "rong_cam": 1280,
+    "cao_cam": 720,
+    "buoc_sang_toi_thieu": 3.0,
+    "nen": "/Users/lenhat/Do-An-Tot-Nghiep/evaluation/results/real_data/2026-12-02/kich_thich/nen_hanh_lang_nyu1255.jpg",
+    "buoc_doi_toi_thieu": 20.0,
+    "hien": 3.0,
+    "nghi": 6.0,
+    "nghi_ngau_nhien": 3.0,
+    "cho_toi_da": 4.0,
+    "cho_on_dinh": 8.0,
+    "samplerate": 16000,
+    "khoi": 160,
+    "he_so_nen": 3.0,
+    "nguong_toi_thieu": 0.01,
+    "so_khoi_lien_tiep": 5,
+    "loai_truoc": 4.0,
+    "vat": "người",
+    "luu_am_thanh": null,
+    "moc": null
+  },
+  "cac_luot": [
+    {
+      "lan": 1,
+      "sang_truoc": 60.65898148148148,
+      "sang_sau": 151.17417824074073,
+      "do_tre_ms": 113.87012503109872
+    },
+    {
+      "lan": 2,
+      "sang_truoc": 97.31974537037037,
+      "sang_sau": 151.43671296296296,
+      "do_tre_ms": 98.81595789920539
+    },
+    {
+      "lan": 3,
+      "sang_truoc": 82.16157407407407,
+      "sang_sau": 152.67770833333333,
+      "do_tre_ms": 79.9121669260785
+    },
+    {
+      "lan": 4,
+      "sang_truoc": 87.57094907407408,
+      "sang_sau": 151.67200231481482,
+      "do_tre_ms": 112.79520799871534
+    },
+    {
+      "lan": 5,
+      "sang_truoc": 83.6050925925926,
+      "sang_sau": 152.91875,
+      "do_tre_ms": 98.04650000296533
+    },
+    {
+      "lan": 6,
+      "sang_truoc": 95.35622685185186,
+      "sang_sau": 153.54087962962961,
+      "do_tre_ms": 82.5851249974221
+    },
+    {
+      "lan": 7,
+      "sang_truoc": 85.62944444444445,
+      "sang_sau": 153.479375,
+      "do_tre_ms": 113.89999999664724
+    },
+    {
+      "lan": 8,
+      "sang_truoc": 88.04861111111111,
+      "sang_sau": 153.01372685185186,
+      "do_tre_ms": 97.64645900577307
+    },
+    {
+      "lan": 9,
+      "sang_truoc": 87.78703703703704,
+      "sang_sau": 154.32168981481482,
+      "do_tre_ms": 98.57083298265934
+    },
+    {
+      "lan": 10,
+      "sang_truoc": 93.37377314814815,
+      "sang_sau": 152.88600694444443,
+      "do_tre_ms": 84.32737505063415
+    },
+    {
+      "lan": 11,
+      "sang_truoc": 84.27047453703705,
+      "sang_sau": 153.36060185185184,
+      "do_tre_ms": 91.9535830616951
+    },
+    {
+      "lan": 12,
+      "sang_truoc": 88.41284722222223,
+      "sang_sau": 153.8515277777778,
+      "do_tre_ms": 97.45787503197789
+    },
+    {
+      "lan": 13,
+      "sang_truoc": 82.3781712962963,
+      "sang_sau": 151.72842592592593,
+      "do_tre_ms": 109.02408394031227
+    },
+    {
+      "lan": 14,
+      "sang_truoc": 77.43770833333333,
+      "sang_sau": 152.35452546296295,
+      "do_tre_ms": 107.5895830290392
+    },
+    {
+      "lan": 15,
+      "sang_truoc": 82.16185185185185,
+      "sang_sau": 152.48474537037038,
+      "do_tre_ms": 110.40362506173551
+    },
+    {
+      "lan": 16,
+      "sang_truoc": 87.10747685185186,
+      "sang_sau": 152.38278935185184,
+      "do_tre_ms": 106.96462506894022
+    },
+    {
+      "lan": 17,
+      "sang_truoc": 78.2780787037037,
+      "sang_sau": 153.58930555555554,
+      "do_tre_ms": 106.71700001694262
+    },
+    {
+      "lan": 18,
+      "sang_truoc": 80.76581018518519,
+      "sang_sau": 152.2653009259259,
+      "do_tre_ms": 87.037582998164
+    },
+    {
+      "lan": 19,
+      "sang_truoc": 82.70650462962963,
+      "sang_sau": 150.7780324074074,
+      "do_tre_ms": 102.44204197078943
+    },
+    {
+      "lan": 20,
+      "sang_truoc": 86.19324074074073,
+      "sang_sau": 150.40709490740738,
+      "do_tre_ms": 105.39187490940094
+    },
+    {
+      "lan": 21,
+      "sang_truoc": 88.80303240740741,
+      "sang_sau": 150.48258101851852,
+      "do_tre_ms": 109.87370810471475
+    },
+    {
+      "lan": 22,
+      "sang_truoc": 81.86765046296296,
+      "sang_sau": 150.341875,
+      "do_tre_ms": 88.71691604144871
+    },
+    {
+      "lan": 23,
+      "sang_truoc": 93.76824074074074,
+      "sang_sau": 150.21849537037036,
+      "do_tre_ms": 94.64224998373538
+    },
+    {
+      "lan": 24,
+      "sang_truoc": 87.37011574074074,
+      "sang_sau": 150.38789351851852,
+      "do_tre_ms": 101.66983399540186
+    },
+    {
+      "lan": 25,
+      "sang_truoc": 84.93504629629629,
+      "sang_sau": 148.89460648148147,
+      "do_tre_ms": 100.00533307902515
+    },
+    {
+      "lan": 26,
+      "sang_truoc": 85.40115740740741,
+      "sang_sau": 149.03104166666665,
+      "do_tre_ms": 102.2850840818137
+    },
+    {
+      "lan": 27,
+      "sang_truoc": 80.59831018518518,
+      "sang_sau": 149.19759259259257,
+      "do_tre_ms": 111.12650006543845
+    },
+    {
+      "lan": 28,
+      "sang_truoc": 92.03489583333334,
+      "sang_sau": 148.670625,
+      "do_tre_ms": 97.591666970402
+    },
+    {
+      "lan": 29,
+      "sang_truoc": 88.63356481481482,
+      "sang_sau": 149.35815972222224,
+      "do_tre_ms": 103.02762500941753
+    },
+    {
+      "lan": 30,
+      "sang_truoc": 80.54981481481481,
+      "sang_sau": 148.65694444444443,
+      "do_tre_ms": 94.12325010634959
+    }
+  ]
+}

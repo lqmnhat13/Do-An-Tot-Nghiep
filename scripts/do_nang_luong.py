@@ -39,6 +39,32 @@ def battery():
     return int(m.group(1)), state not in ("discharging",)
 
 
+def ioreg_pin():
+    """Công suất xả tức thời của pin (W) = -dòng × áp từ `ioreg -rn AppleSmartBattery` (không cần sudo).
+    Đây là công suất của CẢ MÁY (gồm màn hình), lấy từ cảm biến pin; chỉ có nghĩa khi rút sạc.
+    Trả về dict hoặc None (máy không có pin)."""
+    try:
+        out = subprocess.run(["ioreg", "-rn", "AppleSmartBattery"], capture_output=True, text=True, timeout=5).stdout
+    except Exception:
+        return None
+
+    def num(key):
+        m = re.search(rf'"{key}" = (\d+)', out)
+        return int(m.group(1)) if m else None
+    amp, volt = num("InstantAmperage"), num("Voltage")
+    if amp is None or volt is None:
+        return None
+    if amp >= 2 ** 63:          # ioreg in số âm dưới dạng không dấu 64 bit
+        amp -= 2 ** 64
+    res = {"dong_mA": amp, "ap_mV": volt, "cong_suat_xa_W": -amp * volt / 1e6}
+    for key, name in (("FullChargeCapacity", "dung_luong_day_mAh"), ("DesignCapacity", "dung_luong_thiet_ke_mAh"),
+                      ("CycleCount", "so_chu_ky")):
+        m = re.search(rf'"{key}"\s*=\s*(\d+)', out)
+        if m:
+            res[name] = int(m.group(1))
+    return res
+
+
 def parse_powermetrics(path):
     if not path or not os.path.exists(path):
         return None
@@ -72,8 +98,10 @@ def main():
     end = t0 + args.phut * 60
     while True:
         pct, charging = battery()
-        samples.append({"t_s": time.monotonic() - t0, "pin_phan_tram": pct, "dang_sac": charging})
-        print(f"t={samples[-1]['t_s']:.0f}s pin={pct}% sạc={charging}", flush=True)
+        samples.append({"t_s": time.monotonic() - t0, "pin_phan_tram": pct, "dang_sac": charging,
+                        "ioreg": ioreg_pin()})
+        w = (samples[-1]["ioreg"] or {}).get("cong_suat_xa_W")
+        print(f"t={samples[-1]['t_s']:.0f}s pin={pct}% sạc={charging} công suất={w}", flush=True)
         if time.monotonic() >= end:
             break
         time.sleep(min(args.chu_ky, max(0.0, end - time.monotonic())))
@@ -89,6 +117,22 @@ def main():
         report["pin_tut_phan_tram_moi_gio"] = per_hour
         report["uoc_luong_gio_chay_tu_100"] = (100 / per_hour) if per_hour > 0 else None
         report["ghi_chu_do_phan_giai"] = "pmset chỉ cho % nguyên: đo ≥ 30 phút để sai số < 2 %/giờ."
+    watts = [s_["ioreg"]["cong_suat_xa_W"] for s_ in samples if s_.get("ioreg") and not s_["dang_sac"]]
+    if watts:
+        import statistics
+        info = next(s_["ioreg"] for s_ in samples if s_.get("ioreg"))
+        mean_w = sum(watts) / len(watts)
+        report["cong_suat_ca_may_W"] = {"trung_binh": mean_w, "trung_vi": statistics.median(watts),
+                                        "p95": sorted(watts)[int(0.95 * (len(watts) - 1))],
+                                        "nho_nhat": min(watts), "lon_nhat": max(watts), "so_mau": len(watts)}
+        # Năng lượng pin (Wh) ≈ dung lượng (mAh) × điện áp danh định 11,4 V của pin 3 cell MacBook Pro 13".
+        for key, name in (("dung_luong_day_mAh", "pin_hien_tai"), ("dung_luong_thiet_ke_mAh", "pin_moi")):
+            if info.get(key):
+                wh = info[key] * 11.4 / 1000
+                report[f"uoc_luong_gio_chay_{name}"] = {"nang_luong_Wh": wh, "gio": wh / mean_w}
+        report["pin"] = {k: info.get(k) for k in ("dung_luong_day_mAh", "dung_luong_thiet_ke_mAh", "so_chu_ky")}
+        report["ghi_chu_cong_suat"] = ("Công suất cả máy (CPU/GPU/ANE, màn hình, camera, loa) từ dòng × áp tức thời "
+                                       "của pin (ioreg AppleSmartBattery), lấy mẫu mỗi --chu-ky giây.")
     pm = parse_powermetrics(args.powermetrics_log)
     if pm:
         report["powermetrics"] = pm

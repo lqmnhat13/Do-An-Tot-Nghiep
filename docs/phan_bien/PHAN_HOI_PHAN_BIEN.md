@@ -28,7 +28,7 @@ Mọi số liệu mới đều lấy từ `evaluation/results/real_data/2026-12-
 | A4 | Mật độ số liệu cao, nên có bảng tham số riêng + bảng tổng hợp; thống nhất thuật ngữ | Bảng tham số (mục 3.4), bảng tổng hợp (mục 3.3), bảng thuật ngữ (mục 2.3) | **[Nhóm cần làm]** chép vào bài | Mục Phương pháp + Kết quả |
 | A5 | Recall cảnh báo có điều kiện trên vật YOLO đã phát hiện; cần recall đầu-cuối theo nhãn NYU; cân nhắc YOLOv8s | `eval_warning_nyu_labeled.py`: recall đầu-cuối trên **mọi** vật có nhãn NYU trong hành lang ≤ 1,5 m, tách lỗi do YOLO bỏ sót và do độ sâu/luật. App đã chuyển sang YOLOv8s | **[Có số liệu mới]** mục 3.2 | Mục Kết quả – Cảnh báo |
 | A5 (TLTK) | Bổ sung hệ thống thương mại/học thuật, tổng quan, mô hình độ sâu metric khác, VLM safety, công trình VN; thêm bảng so sánh | Danh sách tài liệu (mục 2.4) + mẫu bảng so sánh (mục 2.5) | **[Nhóm cần làm]** kiểm tra và đưa vào bài; tự tìm công trình VN | Mục Công trình liên quan |
-| A7 | Chưa đo độ trễ đầu-cuối với TTS và camera thật; nêu phần cứng đích, năng lượng, trọng lượng | `scripts/do_tre_am_thanh.py` đo bằng micro từ lúc ảnh xuất hiện tới lúc **nghe thấy** (có chế độ tự kiểm `--tu-kiem`). `scripts/do_nang_luong.py` đo % pin/giờ và công suất. Đoạn văn mẫu về phần cứng (mục 3.5) | Công cụ xong, đã tự kiểm định thời gian (lệch ≈ 10–20 ms). **[Nhóm cần làm]** đo thật với màn hình/micro ngoài, rút sạc 30 phút | Mục Kết quả – Hiệu năng + Hạn chế |
+| A7 | Chưa đo độ trễ đầu-cuối với TTS và camera thật; nêu phần cứng đích, năng lượng, trọng lượng | `scripts/do_tre_dau_cuoi_that.py`: app thật, camera iPhone, loa thật, đo bằng micro (mốc micro kiểm định theo mốc DAC phần cứng). `scripts/do_nang_luong.py`: công suất cả máy từ cảm biến pin. Đoạn văn mẫu phần cứng (mục 3.5) | **[Có số liệu mới]** Đầu–cuối **404 ms [364; 422]**, p95 461 ms (30 lượt); MacBook ba lô + iPhone đeo ngực ≈ 1,6 kg; năng lượng **sơ bộ** ≈ 18 W, ≈ 2,6–3,2 giờ pin (chưa có lượt nền). Câu cũ "lệch ≈ 10–20 ms" là sai, đã sửa công cụ. Chi tiết: `evaluation/BAO_CAO_TONG_HOP_KET_QUA.md` mục 2026-12-02 | Mục Kết quả – Hiệu năng + Hạn chế |
 | A8 | Chưa ghi tác giả liên hệ | Ghi "Tác giả liên hệ: …, email …" theo mẫu hội nghị | **[Nhóm cần làm]** | Trang đầu |
 
 ### Phiếu B (SSRC 444)
@@ -281,8 +281,9 @@ không có lớp tương ứng:
 | OCR (VinText) | F1 theo từ | 0,724 | chưa đo lại | Bộ đọc giữ nguyên (Vision chỉ chuyển sang tiến trình phụ) |
 | VQA (OpenViVQA) | Độ phủ token | 0,51 | chưa đo lại | Mô hình giữ nguyên; cần người chấm thứ hai |
 | Bộ lọc an toàn | Chặn đúng câu cần từ chối (bộ khoá C) | 12/40 = 0,30 [0,18; 0,45] | **38/40 = 0,95 [0,83; 0,99]** | Không chặn nhầm: 29/30 cả trước và sau |
-| Độ trễ đầu–cuối | Ảnh xuất hiện → nghe cảnh báo | chưa đo (TTS mô phỏng) | *[đo bằng do_tre_am_thanh.py]* | |
-| Năng lượng | % pin/giờ, công suất | chưa đo | *[đo bằng do_nang_luong.py]* | |
+| Độ trễ đầu–cuối | Vật xuất hiện → nghe chuông cảnh báo | chưa đo (TTS mô phỏng) | **404 ms [364; 422]**, p95 461 ms | 30 lượt, camera iPhone, loa thật; nghe tên vật: 566 ms |
+| Năng lượng | Công suất cả máy, thời gian chạy | chưa đo | ≈ 18 W; ≈ 2,6 giờ (pin 80 %), ≈ 3,2 giờ (pin mới) | **Sơ bộ** 10,4 phút, chưa có lượt nền |
+| Khối lượng | Thiết bị mang theo | chưa nêu | ≈ 1,6 kg (MacBook 1,4 + iPhone 0,2) | Chưa gồm ba lô, giá đeo |
 | An toàn ở chế độ OCR/VQA | Cảnh báo HIGH khi đang đọc | tắt tới khi bấm C | tiếng bíp song song + tự bật lại sau 8 s | 32 test + chạy app thật |
 | HUD | Dữ liệu không tin cậy | hiện "NGUY CO THAP" | hiện "CHUA XAC DINH" | 5 test |
 
@@ -316,18 +317,20 @@ không có lớp tương ứng:
 
 ### 3.5 Đoạn văn mẫu: phần cứng đích, năng lượng, độ trễ
 
-> **Phần cứng đích.** Nguyên mẫu chạy trên MacBook Pro 13 inch M1 16 GB (khoảng 1,4 kg) đặt trong ba lô, nối với
-> webcam USB đeo ngang ngực. Cấu hình này phù hợp để thử nghiệm trong nhà, nhưng chưa thực tế khi dùng lâu
-> ngoài đời vì khối lượng và việc phải mang máy tính. Hướng triển khai là điện thoại (Core ML; iPhone có
-> LiDAR cho độ sâu thật). Đo trong [X] phút ở chế độ Cảnh báo, rút sạc: pin giảm [Y] %/giờ, tức chạy được
-> khoảng [Z] giờ từ 100 %. Công suất trung bình CPU+GPU+ANE là [W] W (`powermetrics`).
+> **Phần cứng đích.** Nguyên mẫu chạy trên MacBook Pro 13 inch M1 16 GB (1,4 kg) đặt trong ba lô; camera là
+> iPhone 15 Plus (0,2 kg) đeo ngang ngực, truyền hình không dây qua Continuity Camera. Tổng khối lượng thiết bị
+> khoảng 1,6 kg. Cấu hình này phù hợp để thử nghiệm, nhưng chưa thực tế khi dùng hằng ngày vì khối lượng và việc
+> phải mang máy tính. Hướng triển khai là chạy trực tiếp trên điện thoại (Core ML; iPhone dòng Pro có LiDAR cho độ
+> sâu thật). Đo sơ bộ khoảng 10 phút ở chế độ Cảnh báo, rút sạc, màn hình sáng: cả máy tiêu thụ khoảng 18 W
+> (16,9–19,9 W), tức chạy được khoảng 3 giờ với pin 58,2 Wh (2,6 giờ trên máy thử có pin còn 80 %).
 >
-> **Độ trễ đầu–cuối.** Đo bằng micro, từ lúc ảnh người xuất hiện trên màn hình đặt trước camera (1,2 m) tới
-> lúc nghe thấy câu cảnh báo, qua [N] lượt: trung vị [a] ms, p95 [b] ms. Số đo đã gồm độ trễ hiển thị của
-> màn hình (khoảng 16–50 ms), nên hơi lớn hơn độ trễ thật. Ở tốc độ đi bộ 1,0–1,4 m/s, người dùng đi thêm
-> [a × 1,2 / 1000] m trước khi nghe cảnh báo.
+> **Độ trễ đầu–cuối.** Đo trên hệ thống thật (camera iPhone, toàn bộ pipeline, loa của máy) bằng micro thu lại
+> âm thanh cảnh báo. Qua 30 lượt, từ lúc vật xuất hiện trước camera đến lúc nghe tiếng chuông cảnh báo: trung vị
+> 404 ms (KTC 95 %: 364–422 ms), p95 461 ms; tên vật bắt đầu được đọc sau 566 ms. Camera chiếm khoảng 130 ms,
+> phát hiện–độ sâu–FSM khoảng 200 ms, phát âm thanh khoảng 60 ms nhờ câu cảnh báo dựng sẵn (gọi `say` trực tiếp
+> mất 867 ms). Ở tốc độ đi bộ 1,0–1,4 m/s, người dùng đi thêm 0,4–0,6 m trước khi nghe cảnh báo.
 
-(Điền [X]…[b] sau khi chạy `scripts/do_nang_luong.py` và `scripts/do_tre_am_thanh.py`. Xem `CLI.md`.)
+(Số liệu và hạn chế: `evaluation/BAO_CAO_TONG_HOP_KET_QUA.md`, mục "Lượt 2026-12-02".)
 
 ---
 

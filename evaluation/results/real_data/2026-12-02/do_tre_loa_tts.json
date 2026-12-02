@@ -1,0 +1,573 @@
+{
+  "mo_ta": "Độ trễ lệnh phát của TTSEngine -> micro nghe thấy (loa MacBook, micro trong)",
+  "giong": "Linh",
+  "toc_do_wpm": 240,
+  "cau": [
+    "người bên trái",
+    "người phía trước",
+    "người bên phải"
+  ],
+  "theo_duong": {
+    "clip": {
+      "n": 15,
+      "p50": 71.66054204571992,
+      "p95": 76.7808961798437,
+      "trung_binh": 72.61810853766899,
+      "do_lech_chuan": 3.1621115129454416,
+      "nho_nhat": 66.71437516342849,
+      "lon_nhat": 77.19258300494403,
+      "ktc95_trung_vi": [
+        71.10320893116295,
+        74.72866610623896
+      ]
+    },
+    "say": {
+      "n": 15,
+      "p50": 867.4310831120238,
+      "p95": 870.5575250089169,
+      "trung_binh": 864.3928972616171,
+      "do_lech_chuan": 5.778292424201538,
+      "nho_nhat": 849.5740831131116,
+      "lon_nhat": 872.7698749862611,
+      "ktc95_trung_vi": [
+        861.7573331575841,
+        867.8369590779766
+      ]
+    },
+    "bip": {
+      "n": 15,
+      "p50": 58.14583308529109,
+      "p95": 61.8575919768773,
+      "trung_binh": 57.866464206017554,
+      "do_lech_chuan": 2.9119524063424174,
+      "nho_nhat": 52.13320907205343,
+      "lon_nhat": 61.908749979920685,
+      "ktc95_trung_vi": [
+        55.536541040055454,
+        59.72658400423825
+      ]
+    }
+  },
+  "lenh_den_dac_theo_duong": {
+    "clip": {
+      "n": 15,
+      "p50": 30.008345027454197,
+      "p95": 34.95889506302774,
+      "trung_binh": 30.856836641517777,
+      "do_lech_chuan": 3.141195772105038,
+      "nho_nhat": 25.10801109019667,
+      "lon_nhat": 35.24396999273449,
+      "ktc95_trung_vi": [
+        29.244345030747354,
+        32.90972008835524
+      ]
+    },
+    "say": null,
+    "bip": {
+      "n": 15,
+      "p50": 22.50772004481405,
+      "p95": 26.26086554955691,
+      "trung_binh": 22.19030342530459,
+      "do_lech_chuan": 2.9390862471375416,
+      "nho_nhat": 16.573304077610373,
+      "lon_nhat": 26.33917797356844,
+      "ktc95_trung_vi": [
+        19.936886033974588,
+        23.696220014244318
+      ]
+    }
+  },
+  "micro_tru_dac_ms": {
+    "n": 30,
+    "p50": 38.92213408835232,
+    "p95": 41.93356151226908,
+    "trung_binh": 38.71871633843208,
+    "do_lech_chuan": 3.099871425664336,
+    "nho_nhat": 35.558904986828566,
+    "lon_nhat": 41.948613012209535,
+    "ktc95_trung_vi": [
+      35.61117599019781,
+      41.65590548655018
+    ]
+  },
+  "callback_micro_sau_adc_ms": 14.438103942666203,
+  "cach_do": "Lọc khớp (NCC) tín hiệu micro với dạng sóng clip; mốc = mẫu có tiếng đầu tiên của clip (đã cộng khoảng lặng đầu clip). DAC: mốc phần cứng mẫu đầu clip + khoảng lặng đầu.",
+  "bo_lo": {
+    "clip": 0,
+    "say": 0,
+    "bip": 0
+  },
+  "tham_so": {
+    "che_do": "loa",
+    "cam": 0,
+    "lan": 15,
+    "out": "evaluation/results/real_data/2026-12-02/do_tre_loa_tts.json",
+    "log": null,
+    "rong_cam": 1280,
+    "cao_cam": 720,
+    "buoc_sang_toi_thieu": 3.0,
+    "hien": 3.0,
+    "nghi": 6.0,
+    "nghi_ngau_nhien": 3.0,
+    "cho_toi_da": 4.0,
+    "cho_on_dinh": 8.0,
+    "samplerate": 16000,
+    "khoi": 160,
+    "he_so_nen": 3.0,
+    "nguong_toi_thieu": 0.01,
+    "so_khoi_lien_tiep": 5,
+    "moc": null
+  },
+  "cac_luot": [
+    {
+      "lan": 1,
+      "duong": "clip",
+      "cau": "người bên trái",
+      "do_tre_ms": 71.55933312606066,
+      "lenh_den_dac_ms": 29.954595025628805,
+      "ncc": 0.5695959957347813,
+      "lang_dau_clip_ms": 8.0625,
+      "micro_tru_dac_ms": 41.60473810043186
+    },
+    {
+      "lan": 2,
+      "duong": "say",
+      "cau": "người phía trước",
+      "do_tre_ms": 867.4871250987053,
+      "lenh_den_dac_ms": null,
+      "ncc": 0.6824627598692196,
+      "lang_dau_clip_ms": 6.5,
+      "micro_tru_dac_ms": null
+    },
+    {
+      "lan": 3,
+      "duong": "clip",
+      "cau": "người bên phải",
+      "do_tre_ms": 74.72866610623896,
+      "lenh_den_dac_ms": 32.90972008835524,
+      "ncc": 0.5435037475566381,
+      "lang_dau_clip_ms": 8.0625,
+      "micro_tru_dac_ms": 41.81894601788372
+    },
+    {
+      "lan": 4,
+      "duong": "bip",
+      "cau": "bíp",
+      "do_tre_ms": 55.536541040055454,
+      "lenh_den_dac_ms": 19.936886033974588,
+      "ncc": 0.953541679021536,
+      "lang_dau_clip_ms": 0.75,
+      "micro_tru_dac_ms": 35.599655006080866
+    },
+    {
+      "lan": 5,
+      "duong": "bip",
+      "cau": "bíp",
+      "do_tre_ms": 59.06108417548239,
+      "lenh_den_dac_ms": 23.47834501415491,
+      "ncc": 0.9432554829251691,
+      "lang_dau_clip_ms": 0.75,
+      "micro_tru_dac_ms": 35.58273916132748
+    },
+    {
+      "lan": 6,
+      "duong": "say",
+      "cau": "người bên phải",
+      "do_tre_ms": 869.6093750186265,
+      "lenh_den_dac_ms": null,
+      "ncc": 0.49285844246459487,
+      "lang_dau_clip_ms": 8.0625,
+      "micro_tru_dac_ms": null
+    },
+    {
+      "lan": 7,
+      "duong": "say",
+      "cau": "người bên trái",
+      "do_tre_ms": 849.5740831131116,
+      "lenh_den_dac_ms": null,
+      "ncc": 0.5319116660794992,
+      "lang_dau_clip_ms": 8.0625,
+      "micro_tru_dac_ms": null
+    },
+    {
+      "lan": 8,
+      "duong": "say",
+      "cau": "người phía trước",
+      "do_tre_ms": 859.9960419815034,
+      "lenh_den_dac_ms": null,
+      "ncc": 0.6158095936650365,
+      "lang_dau_clip_ms": 6.5,
+      "micro_tru_dac_ms": null
+    },
+    {
+      "lan": 9,
+      "duong": "bip",
+      "cau": "bíp",
+      "do_tre_ms": 61.83566711843014,
+      "lenh_den_dac_ms": 26.2273030821234,
+      "ncc": 0.9396687341907514,
+      "lang_dau_clip_ms": 0.75,
+      "micro_tru_dac_ms": 35.60836403630674
+    },
+    {
+      "lan": 10,
+      "duong": "bip",
+      "cau": "bíp",
+      "do_tre_ms": 54.466834058985114,
+      "lenh_den_dac_ms": 18.24834500439465,
+      "ncc": 0.9109927109507606,
+      "lang_dau_clip_ms": 0.75,
+      "micro_tru_dac_ms": 36.218489054590464
+    },
+    {
+      "lan": 11,
+      "duong": "say",
+      "cau": "người phía trước",
+      "do_tre_ms": 864.0912920236588,
+      "lenh_den_dac_ms": null,
+      "ncc": 0.6577704872460283,
+      "lang_dau_clip_ms": 6.5,
+      "micro_tru_dac_ms": null
+    },
+    {
+      "lan": 12,
+      "duong": "say",
+      "cau": "người bên phải",
+      "do_tre_ms": 861.7573331575841,
+      "lenh_den_dac_ms": null,
+      "ncc": 0.5039751385458991,
+      "lang_dau_clip_ms": 8.0625,
+      "micro_tru_dac_ms": null
+    },
+    {
+      "lan": 13,
+      "duong": "say",
+      "cau": "người bên trái",
+      "do_tre_ms": 872.7698749862611,
+      "lenh_den_dac_ms": null,
+      "ncc": 0.5745562500611481,
+      "lang_dau_clip_ms": 8.0625,
+      "micro_tru_dac_ms": null
+    },
+    {
+      "lan": 14,
+      "duong": "bip",
+      "cau": "bíp",
+      "do_tre_ms": 56.49983312468976,
+      "lenh_den_dac_ms": 20.94005304388702,
+      "ncc": 0.9025309084094542,
+      "lang_dau_clip_ms": 0.75,
+      "micro_tru_dac_ms": 35.55978008080274
+    },
+    {
+      "lan": 15,
+      "duong": "bip",
+      "cau": "bíp",
+      "do_tre_ms": 59.935750090517104,
+      "lenh_den_dac_ms": 23.696220014244318,
+      "ncc": 0.9572875067834012,
+      "lang_dau_clip_ms": 0.75,
+      "micro_tru_dac_ms": 36.239530076272786
+    },
+    {
+      "lan": 16,
+      "duong": "clip",
+      "cau": "người bên trái",
+      "do_tre_ms": 74.60783305577934,
+      "lenh_den_dac_ms": 32.99305296968669,
+      "ncc": 0.5220410836743168,
+      "lang_dau_clip_ms": 8.0625,
+      "micro_tru_dac_ms": 41.61478008609265
+    },
+    {
+      "lan": 17,
+      "duong": "clip",
+      "cau": "người phía trước",
+      "do_tre_ms": 77.19258300494403,
+      "lenh_den_dac_ms": 35.24396999273449,
+      "ncc": 0.706388960807924,
+      "lang_dau_clip_ms": 6.5,
+      "micro_tru_dac_ms": 41.948613012209535
+    },
+    {
+      "lan": 18,
+      "duong": "clip",
+      "cau": "người bên phải",
+      "do_tre_ms": 74.08945902716368,
+      "lenh_den_dac_ms": 32.300970051437616,
+      "ncc": 0.5324710632572345,
+      "lang_dau_clip_ms": 8.0625,
+      "micro_tru_dac_ms": 41.78848897572607
+    },
+    {
+      "lan": 19,
+      "duong": "say",
+      "cau": "người bên trái",
+      "do_tre_ms": 868.625833070837,
+      "lenh_den_dac_ms": null,
+      "ncc": 0.5827199498180125,
+      "lang_dau_clip_ms": 8.0625,
+      "micro_tru_dac_ms": null
+    },
+    {
+      "lan": 20,
+      "duong": "bip",
+      "cau": "bíp",
+      "do_tre_ms": 57.65408405568451,
+      "lenh_den_dac_ms": 22.067637066356838,
+      "ncc": 0.946934540054092,
+      "lang_dau_clip_ms": 0.75,
+      "micro_tru_dac_ms": 35.58644698932767
+    },
+    {
+      "lan": 21,
+      "duong": "clip",
+      "cau": "người bên phải",
+      "do_tre_ms": 76.60445896908641,
+      "lenh_den_dac_ms": 34.83672009315342,
+      "ncc": 0.5166704891980874,
+      "lang_dau_clip_ms": 8.0625,
+      "micro_tru_dac_ms": 41.76773887593299
+    },
+    {
+      "lan": 22,
+      "duong": "clip",
+      "cau": "người bên trái",
+      "do_tre_ms": 71.66054204571992,
+      "lenh_den_dac_ms": 30.008345027454197,
+      "ncc": 0.554050823104885,
+      "lang_dau_clip_ms": 8.0625,
+      "micro_tru_dac_ms": 41.652197018265724
+    },
+    {
+      "lan": 23,
+      "duong": "clip",
+      "cau": "người phía trước",
+      "do_tre_ms": 71.1813751840964,
+      "lenh_den_dac_ms": 29.244345030747354,
+      "ncc": 0.7078461123130464,
+      "lang_dau_clip_ms": 6.5,
+      "micro_tru_dac_ms": 41.93703015334904
+    },
+    {
+      "lan": 24,
+      "duong": "clip",
+      "cau": "người bên phải",
+      "do_tre_ms": 71.10320893116295,
+      "lenh_den_dac_ms": 29.29096994921565,
+      "ncc": 0.48290853571350023,
+      "lang_dau_clip_ms": 8.0625,
+      "micro_tru_dac_ms": 41.8122389819473
+    },
+    {
+      "lan": 25,
+      "duong": "bip",
+      "cau": "bíp",
+      "do_tre_ms": 61.62612501066178,
+      "lenh_den_dac_ms": 26.067220023833215,
+      "ncc": 0.9487052162511901,
+      "lang_dau_clip_ms": 0.75,
+      "micro_tru_dac_ms": 35.558904986828566
+    },
+    {
+      "lan": 26,
+      "duong": "clip",
+      "cau": "người phía trước",
+      "do_tre_ms": 68.79887520335615,
+      "lenh_den_dac_ms": 26.872470043599606,
+      "ncc": 0.6776420104796799,
+      "lang_dau_clip_ms": 6.5,
+      "micro_tru_dac_ms": 41.92640515975654
+    },
+    {
+      "lan": 27,
+      "duong": "bip",
+      "cau": "bíp",
+      "do_tre_ms": 61.908749979920685,
+      "lenh_den_dac_ms": 26.33917797356844,
+      "ncc": 0.9408113216788713,
+      "lang_dau_clip_ms": 0.75,
+      "micro_tru_dac_ms": 35.569572006352246
+    },
+    {
+      "lan": 28,
+      "duong": "say",
+      "cau": "người bên trái",
+      "do_tre_ms": 867.5871250452474,
+      "lenh_den_dac_ms": null,
+      "ncc": 0.5658895164925207,
+      "lang_dau_clip_ms": 8.0625,
+      "micro_tru_dac_ms": null
+    },
+    {
+      "lan": 29,
+      "duong": "bip",
+      "cau": "bíp",
+      "do_tre_ms": 58.14583308529109,
+      "lenh_den_dac_ms": 22.50772004481405,
+      "ncc": 0.9525414761089359,
+      "lang_dau_clip_ms": 0.75,
+      "micro_tru_dac_ms": 35.63811304047704
+    },
+    {
+      "lan": 30,
+      "duong": "say",
+      "cau": "người bên phải",
+      "do_tre_ms": 867.9768750444055,
+      "lenh_den_dac_ms": null,
+      "ncc": 0.499582465012022,
+      "lang_dau_clip_ms": 8.0625,
+      "micro_tru_dac_ms": null
+    },
+    {
+      "lan": 31,
+      "duong": "clip",
+      "cau": "người bên trái",
+      "do_tre_ms": 68.43179208226502,
+      "lenh_den_dac_ms": 26.80426207371056,
+      "ncc": 0.5659148951470132,
+      "lang_dau_clip_ms": 8.0625,
+      "micro_tru_dac_ms": 41.62753000855446
+    },
+    {
+      "lan": 32,
+      "duong": "bip",
+      "cau": "bíp",
+      "do_tre_ms": 58.44666715711355,
+      "lenh_den_dac_ms": 22.8571780025959,
+      "ncc": 0.9547042159864803,
+      "lang_dau_clip_ms": 0.75,
+      "micro_tru_dac_ms": 35.58948915451765
+    },
+    {
+      "lan": 33,
+      "duong": "bip",
+      "cau": "bíp",
+      "do_tre_ms": 59.72658400423825,
+      "lenh_den_dac_ms": 24.109554011374712,
+      "ncc": 0.9272120708033054,
+      "lang_dau_clip_ms": 0.75,
+      "micro_tru_dac_ms": 35.617029992863536
+    },
+    {
+      "lan": 34,
+      "duong": "say",
+      "cau": "người bên trái",
+      "do_tre_ms": 867.8369590779766,
+      "lenh_den_dac_ms": null,
+      "ncc": 0.5816114596901818,
+      "lang_dau_clip_ms": 8.0625,
+      "micro_tru_dac_ms": null
+    },
+    {
+      "lan": 35,
+      "duong": "clip",
+      "cau": "người phía trước",
+      "do_tre_ms": 71.64150010794401,
+      "lenh_den_dac_ms": 29.712178045883775,
+      "ncc": 0.6979846821799962,
+      "lang_dau_clip_ms": 6.5,
+      "micro_tru_dac_ms": 41.92932206206024
+    },
+    {
+      "lan": 36,
+      "duong": "clip",
+      "cau": "người bên phải",
+      "do_tre_ms": 76.45508402492851,
+      "lenh_den_dac_ms": 34.73001206293702,
+      "ncc": 0.5611368562027617,
+      "lang_dau_clip_ms": 8.0625,
+      "micro_tru_dac_ms": 41.72507196199149
+    },
+    {
+      "lan": 37,
+      "duong": "clip",
+      "cau": "người bên trái",
+      "do_tre_ms": 66.71437516342849,
+      "lenh_den_dac_ms": 25.10801109019667,
+      "ncc": 0.5874564624702693,
+      "lang_dau_clip_ms": 8.0625,
+      "micro_tru_dac_ms": 41.606364073231816
+    },
+    {
+      "lan": 38,
+      "duong": "say",
+      "cau": "người phía trước",
+      "do_tre_ms": 859.0712500736117,
+      "lenh_den_dac_ms": null,
+      "ncc": 0.7098421517823794,
+      "lang_dau_clip_ms": 6.5,
+      "micro_tru_dac_ms": null
+    },
+    {
+      "lan": 39,
+      "duong": "say",
+      "cau": "người bên phải",
+      "do_tre_ms": 867.4310831120238,
+      "lenh_den_dac_ms": null,
+      "ncc": 0.534584711953334,
+      "lang_dau_clip_ms": 8.0625,
+      "micro_tru_dac_ms": null
+    },
+    {
+      "lan": 40,
+      "duong": "clip",
+      "cau": "người bên trái",
+      "do_tre_ms": 74.50254203286022,
+      "lenh_den_dac_ms": 32.84292807802558,
+      "ncc": 0.5617239569816858,
+      "lang_dau_clip_ms": 8.0625,
+      "micro_tru_dac_ms": 41.65961395483464
+    },
+    {
+      "lan": 41,
+      "duong": "bip",
+      "cau": "bíp",
+      "do_tre_ms": 55.40004197973758,
+      "lenh_den_dac_ms": 19.786054035648704,
+      "ncc": 0.9623865948402682,
+      "lang_dau_clip_ms": 0.75,
+      "micro_tru_dac_ms": 35.613987944088876
+    },
+    {
+      "lan": 42,
+      "duong": "bip",
+      "cau": "bíp",
+      "do_tre_ms": 55.619959137402475,
+      "lenh_den_dac_ms": 20.019553950987756,
+      "ncc": 0.9684181462653486,
+      "lang_dau_clip_ms": 0.75,
+      "micro_tru_dac_ms": 35.60040518641472
+    },
+    {
+      "lan": 43,
+      "duong": "say",
+      "cau": "người bên trái",
+      "do_tre_ms": 861.9473330909386,
+      "lenh_den_dac_ms": null,
+      "ncc": 0.53273331461547,
+      "lang_dau_clip_ms": 8.0625,
+      "micro_tru_dac_ms": null
+    },
+    {
+      "lan": 44,
+      "duong": "say",
+      "cau": "người phía trước",
+      "do_tre_ms": 860.1318750297651,
+      "lenh_den_dac_ms": null,
+      "ncc": 0.6140581349098811,
+      "lang_dau_clip_ms": 6.5,
+      "micro_tru_dac_ms": null
+    },
+    {
+      "lan": 45,
+      "duong": "bip",
+      "cau": "bíp",
+      "do_tre_ms": 52.13320907205343,
+      "lenh_den_dac_ms": 16.573304077610373,
+      "ncc": 0.9657028698137295,
+      "lang_dau_clip_ms": 0.75,
+      "micro_tru_dac_ms": 35.55990499444306
+    }
+  ]
+}

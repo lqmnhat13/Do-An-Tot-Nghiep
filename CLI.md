@@ -134,9 +134,11 @@ Tạo ảnh HUD giả lập trong `artifacts/hud_demo/` (6 trạng thái, gồm 
 
 | Lệnh | Việc |
 |---|---|
-| `python scripts/do_tre_am_thanh.py --tu-kiem 10` | Kiểm tra bố trí đo độ trễ (phát bíp có độ trễ biết trước, đo lại bằng micro). Đạt khi lệch trung vị ≤ ±30 ms |
-| `python scripts/do_tre_am_thanh.py --lan 30 --out evaluation/results/do_tre_am_thanh.json` | Độ trễ đầu-cuối thật: ảnh người hiện trên màn hình trước camera → micro nghe thấy cảnh báo (chạy `app.py` ở cửa sổ khác). Tùy chọn `--hien`, `--nghi`, `--cho-toi-da`, `--anh`, `--he-so-nen`, `--so-khoi-lien-tiep` |
-| `python scripts/do_nang_luong.py --phut 30 [--powermetrics-log /tmp/pm.txt] [--nhan nen]` | % pin tụt mỗi giờ, ước lượng giờ chạy; công suất CPU/GPU/ANE nếu có log `sudo powermetrics` |
+| `python scripts/do_tre_am_thanh.py --tu-kiem 15 [--out-tu-kiem file.json]` | Kiểm định mốc micro: phát bíp qua stream mở sẵn, so lúc micro nghe thấy với mốc DAC phần cứng của loa. Đạt khi chênh lệch ổn định (độ lệch chuẩn ≤ 10 ms); trên M1 chênh ~40 ms (DSP loa/micro) = độ bất định của mốc "nghe thấy" |
+| `python scripts/do_tre_dau_cuoi_that.py dau-cuoi --cam 1 --lan 30 --out .../do_tre_dau_cuoi_iphone.json` | **Độ trễ đầu-cuối thật** (thay cho phần đo của `do_tre_am_thanh.py`): tự chạy `app.py` có ghi mốc, camera `--cam` hướng vào màn hình MacBook (màn hình phủ kín khung hình), màn hình hiện nền hành lang rồi ảnh người; micro + lọc khớp đo lúc nghe chuông/lời. Tách chặng: màn hình→camera→FSM HIGH→lệnh phát→DAC→micro. Tùy chọn `--nen`, `--hien`, `--nghi`, `--loai-truoc`, `--luu-am-thanh` |
+| `python scripts/do_tre_dau_cuoi_that.py loa --lan 15 --out ...` | Độ trễ lệnh phát → nghe thấy của TTSEngine thật: clip dựng sẵn, `say`, tiếng bíp |
+| `python scripts/do_tre_dau_cuoi_that.py camera --cam 0 --lan 30 --out ...` | Độ trễ màn hình → camera bằng nháy đen/trắng (camera FaceTime: tắt đèn phòng, người ngồi trước máy; camera hướng vào màn hình: không cần) |
+| `python scripts/do_nang_luong.py --phut 30 --chu-ky 10 [--nhan nen] [--powermetrics-log /tmp/pm.txt]` | Rút sạc. Công suất cả máy từ cảm biến pin (`ioreg`, không cần sudo), % pin tụt mỗi giờ, ước lượng giờ chạy với pin hiện tại và pin mới; công suất CPU/GPU/ANE nếu có log `sudo powermetrics` |
 | `python scripts/tinh_sus_nasa.py docs/thu_nghiem_nguoi_dung/bang_ket_qua.csv --out ...` | SUS, NASA-TLX, va chạm/thời gian theo điều kiện; Wilcoxon + cỡ hiệu ứng (thử nghiệm người dùng) |
 | `python evaluation/benchmarks/add_confidence_intervals.py DIR [--md bang.md]` | Khoảng tin cậy 95% (bootstrap theo ảnh/khối thời gian, Wilson) từ file kết quả có sẵn |
 | `python evaluation/benchmarks/eval_warning_nyu_labeled.py --mat ... --splits ... [--variants all]` | Recall cảnh báo HIGH đầu-cuối trên NYU có nhãn vật + bảng ablation (detector × độ sâu × độ phân giải × hệ số). Cần `h5py` (`setup_data.sh` cài vào `WORKDIR/pyfix`) |

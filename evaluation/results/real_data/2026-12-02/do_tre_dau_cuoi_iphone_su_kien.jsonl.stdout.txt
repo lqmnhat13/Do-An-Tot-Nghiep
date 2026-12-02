@@ -1,0 +1,17 @@
+============================================================
+KHỞI ĐỘNG HỆ THỐNG AI ĐA PHƯƠNG THỨC HỖ TRỢ NGƯỜI KHIẾM THỊ
+- Nguồn camera: 1
+- Thiết bị tính toán: mps
+- YOLO weights: models/weights/yolov8s.pt
+- Giao diện GUI: Tắt (--no-gui)
+============================================================
+[YoloDetector] Đang nạp mô hình từ models/weights/yolov8s.pt lên mps...
+[YoloDetector] Nạp mô hình YOLO thành công.
+[DepthEstimator] Đang nạp mô hình depth-anything/Depth-Anything-V2-Metric-Indoor-Small-hf lên mps...
+Loading weights:   0%|          | 0/287 [00:00<?, ?it/s]Loading weights: 100%|██████████| 287/287 [00:00<00:00, 8799.90it/s]
+[DepthEstimator] Nạp mô hình Depth Anything V2 thành công.
+[AppRunner] Khởi động hệ thống...
+[VisionWorker] Vision sẵn sàng sau 0.69 s.
+
+[AppRunner] Nhận tín hiệu KeyboardInterrupt, đang dừng...
+[AppRunner] Đã dừng toàn bộ hệ thống.
