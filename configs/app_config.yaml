@@ -1,7 +1,7 @@
 # Cấu hình runtime và phần cứng của ứng dụng
 app:
   name: "Local Multimodal Assistive System"
-  version: "1.0.0"
+  version: "1.3.0"
   device: "mps" # mps | cpu
   log_level: "INFO"
 

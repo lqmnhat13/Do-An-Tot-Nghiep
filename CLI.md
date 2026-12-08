@@ -5,7 +5,7 @@ Tài liệu này liệt kê các lệnh có thể chạy trực tiếp từ thư
 ## Chuẩn bị
 
 ```bash
-cd /Users/lenhat/Do-An-Tot-Nghiep
+cd Do-An-Tot-Nghiep
 conda activate ai-macbook
 python -m pip install -r requirements.txt
 ```
@@ -130,6 +130,31 @@ python scripts/render_hud_demo.py
 
 Tạo ảnh HUD giả lập trong `artifacts/hud_demo/` (6 trạng thái, gồm `05_undetermined_stale.png` với nhãn `CHUA XAC DINH` và `06_ocr_high_alert_on.png`: đang đọc chữ, vật nguy cơ cao vẫn có tiếng bíp (`CB BIP`)) và đo thời gian render; không cần camera. Nhãn độ gần dùng đúng chuỗi của app ở chế độ độ sâu metric ("ở rất gần", "ở gần"...). Tùy chọn: `--out-dir DIR`, `--metrics-json FILE` (file của `eval_app_e2e.py`, để HUD hiện FPS/độ trễ **đo thật**; không truyền thì các ô số để `--`, không bịa số). Ảnh giả lập không phải bằng chứng về detection/depth trên cảnh thật; hình cho bài báo nên là ảnh chụp app thật.
 
+### Đánh giá nhận diện tiền
+
+```bash
+python evaluation/benchmarks/eval_currency.py --images thu_muc_anh --size 1280x720 --out kq.json
+```
+
+Chạy model YOLO11s (phím `M`) trên một khung mỗi ảnh. Nhãn lấy từ tiền tố tên tệp: `100000_mat_truoc.jpg` (mệnh giá) hoặc `none_tui_xach.jpg` (không có tiền). Chỉ số quan trọng nhất là `wrong` (đọc sai mệnh giá hoặc thừa tờ), phải bằng 0; `unclear` ("chưa nhận ra") chấp nhận được. Tùy chọn: `--size` (kích thước thu về trước khi nhận diện, mặc định 1280x720 như webcam), `--weights` (mặc định `models/weights/vnd_yolo11s.pt`), `--device`, `--conf` (mặc định 0.5). Ứng dụng thật còn yêu cầu 2 khung giống nhau nên chặt hơn kết quả một khung này.
+
+### Đánh giá VQA với câu hỏi nói thực tế
+
+```bash
+python evaluation/benchmarks/eval_vqa_thuc_te.py THU_MUC
+python evaluation/benchmarks/eval_vqa_dang_cau_hoi.py THU_MUC "anh1,anh2" "phía trước có gì|Phía trước có gì?"
+```
+
+`eval_vqa_thuc_te.py` chạy `VQAService` thật (guardrail câu hỏi → Qwen2.5-VL → guardrail câu trả lời → câu dự phòng) trên `THU_MUC/anh/*.jpg` theo danh sách `THU_MUC/ca_thu.json` (mẫu: `evaluation/results/real_data/2026-12-07/vqa_thuc_te_ca_thu.json`), ghi `THU_MUC/ket_qua.json`. `eval_vqa_dang_cau_hoi.py` gọi thẳng backend MLX để so sánh các cách viết cùng một câu hỏi (chữ thường, thiếu "?", có từ đệm) và đếm số lần model trả lời "Không xác định". Cả hai cần Mac có MLX và model đã tải; chạy từ thư mục gốc.
+
+### Vẽ sơ đồ kiến trúc
+
+```bash
+python docs/ve_so_do_kien_truc.py
+```
+
+Xuất `docs/architecture-flow.png` (300 dpi, dùng trong README) và `docs/architecture-flow.pdf` (vector, để chèn vào khoá luận). Sửa nội dung hoặc vị trí khối trực tiếp trong script.
+
 ### Công cụ trả lời phản biện (SSRC 444)
 
 | Lệnh | Việc |
@@ -151,7 +176,7 @@ Tạo ảnh HUD giả lập trong `artifacts/hud_demo/` (6 trạng thái, gồm 
 
 ```bash
 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONPATH=. \
-/opt/anaconda3/envs/ai-macbook/bin/python \
+python \
 -m unittest discover -s tests -p 'test_*.py' -v
 ```
 

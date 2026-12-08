@@ -1,638 +1,534 @@
 # Phân tích và giải thích thiết kế hệ thống AI đa phương thức hỗ trợ người khiếm thị
 
-> Tài liệu được biên tập và đối chiếu với mã nguồn ngày 17/09/2026, tại commit `12be6a7ab13cdafc3e6dd60fa1353ade3eeaa17d`. Nội dung trình bày cả ý tưởng thiết kế, cách chương trình đang hoạt động và những điểm còn cần hoàn thiện.
+> Cập nhật ngày 08/12/2026, đối chiếu với mã nguồn trên nhánh `main` (bộ test 399/399 đạt). Tài liệu trình bày ý tưởng thiết kế, lý do chọn công nghệ, cách chương trình hoạt động và những giới hạn còn lại. Hướng dẫn cài đặt và vận hành nằm trong [HUONG_DAN_SU_DUNG.md](HUONG_DAN_SU_DUNG.md); số liệu đánh giá đầy đủ nằm trong [evaluation/BAO_CAO_TONG_HOP_KET_QUA.md](evaluation/BAO_CAO_TONG_HOP_KET_QUA.md).
 
 ## 1. Bài toán và hướng tiếp cận của đề tài
 
 ### 1.1. Hệ thống cần hỗ trợ người dùng như thế nào?
 
-Trong đề tài này, em xây dựng một ứng dụng sử dụng camera để hỗ trợ người khiếm thị nhận biết môi trường xung quanh. Thay vì chỉ hiển thị kết quả trên màn hình, ứng dụng chuyển những thông tin cần thiết thành lời nói và âm báo. Người dùng có thể biết có vật thể nào phía trước, vật thể nằm ở hướng nào, hoặc yêu cầu đọc chữ và mô tả khung cảnh.
+Trong đề tài này, em xây dựng một ứng dụng sử dụng camera để hỗ trợ người khiếm thị nhận biết môi trường xung quanh. Thay vì hiển thị kết quả trên màn hình, ứng dụng chuyển những thông tin cần thiết thành lời nói và âm báo tiếng Việt. Người dùng biết có vật cản nào phía trước và ở hướng nào; khi cần, họ có thể yêu cầu đọc chữ, hỏi về khung cảnh bằng giọng nói hoặc nhận diện mệnh giá tiền.
 
-Ví dụ, khi camera nhìn thấy một chiếc ghế ở giữa khung hình, chỉ nhận ra “đây là ghế” là chưa đủ. Hệ thống còn cần ước lượng chiếc ghế đang gần hay xa, xem thông tin đó có còn mới không, rồi quyết định có nên phát cảnh báo. Khi người dùng muốn đọc chữ trên một tờ giấy, ứng dụng lại cần một cách xử lý khác: kiểm tra ảnh có rõ không, nhận dạng chữ và đọc kết quả thành tiếng.
+Ví dụ, khi camera nhìn thấy một chiếc ghế ở giữa khung hình, chỉ nhận ra "đây là ghế" là chưa đủ. Hệ thống còn cần ước lượng chiếc ghế cách bao xa, ghế có nằm trên đường đi không, thông tin đó còn mới không, rồi mới quyết định có cảnh báo. Khi người dùng muốn đọc chữ trên một tờ giấy, ứng dụng lại cần một quy trình khác: chụp ảnh, nhận dạng chữ và đọc kết quả.
 
-Từ hai tình huống trên, em chia chức năng thành hai nhóm. Nhóm thứ nhất là **quan sát và cảnh báo liên tục**, gồm phát hiện vật thể, ước lượng độ sâu và đánh giá nguy cơ. Nhóm thứ hai là **xử lý theo yêu cầu**, gồm đọc chữ và trả lời câu hỏi về ảnh. Việc phân chia này giúp ứng dụng dành tài nguyên thường xuyên cho quan sát, trong khi những tác vụ nặng hơn chỉ được gọi khi cần.
+Từ đó em chia chức năng thành hai nhóm. Nhóm thứ nhất là **quan sát và cảnh báo liên tục**: phát hiện vật thể, ước lượng độ sâu và đánh giá nguy cơ. Nhóm thứ hai là **xử lý theo yêu cầu**: đọc chữ (OCR), hỏi đáp về ảnh (VQA) và nhận diện tiền. Cách chia này dành tài nguyên thường xuyên cho việc quan sát, còn những tác vụ nặng chỉ chạy khi người dùng bấm phím.
 
 ### 1.2. Vì sao chọn chạy cục bộ trên máy Mac?
 
-Thiết bị mục tiêu là Mac dùng Apple Silicon M1 với 16 GB bộ nhớ hợp nhất. Ứng dụng được thiết kế để xử lý ảnh ngay trên máy sau khi đã chuẩn bị đầy đủ mô hình. Cách triển khai này phù hợp với mục tiêu không phụ thuộc đường truyền và không gửi hình ảnh sinh hoạt của người dùng đến dịch vụ bên ngoài.
+Thiết bị mục tiêu là MacBook Pro M1 với 16 GB bộ nhớ hợp nhất, đặt trong ba lô; camera là iPhone đeo trước ngực, kết nối không dây qua Continuity Camera. Mọi mô hình chạy ngay trên máy sau khi đã được tải về. Cách triển khai này không phụ thuộc đường truyền và không gửi hình ảnh sinh hoạt của người dùng đến dịch vụ bên ngoài.
 
-Đổi lại, tất cả thành phần phải chia sẻ tài nguyên của một máy. Camera, mô hình nhận diện, mô hình độ sâu và mô hình ngôn ngữ thị giác không thể được lựa chọn riêng rẽ chỉ theo độ chính xác. Một mô hình lớn có thể trả lời tốt hơn trong một số trường hợp, nhưng nếu làm chậm cảnh báo thì chưa chắc phù hợp với toàn hệ thống. Vì vậy, tiêu chí của đề tài là cân bằng khả năng nhận biết, thời gian phản hồi, bộ nhớ và mức độ thuận tiện khi triển khai trên M1.
+Đổi lại, tất cả thành phần phải chia sẻ tài nguyên của một máy. Mô hình phát hiện, mô hình độ sâu, mô hình ngôn ngữ thị giác và mô hình nhận dạng giọng nói không thể được chọn riêng rẽ chỉ theo độ chính xác: một mô hình lớn có thể trả lời tốt hơn, nhưng nếu làm chậm cảnh báo thì không phù hợp. Tiêu chí của đề tài là cân bằng khả năng nhận biết, thời gian phản hồi, bộ nhớ và mức độ thuận tiện khi triển khai trên M1.
 
-“Chạy offline” ở đây nói đến giai đoạn sử dụng ứng dụng. Giai đoạn chuẩn bị vẫn cần tải thư viện và trọng số mô hình khi có mạng. Dự án tách việc tải này vào script riêng; chương trình chính mặc định tìm mô hình đã có trên máy.
+"Chạy offline" nói đến giai đoạn sử dụng. Giai đoạn chuẩn bị vẫn cần mạng để tải thư viện và trọng số; việc này được tách vào script riêng (`scripts/download_models.py`). Chương trình chính mặc định ở chế độ offline (`SECOND_EYE_OFFLINE=1`) và chỉ đọc mô hình trong `models/weights/`.
 
 ### 1.3. Phạm vi và nguyên tắc thiết kế
 
-Đây là một bản mẫu nghiên cứu hỗ trợ nhận biết môi trường, chưa phải một thiết bị dẫn đường đã được kiểm chứng ngoài thực tế. Hệ thống hiện tập trung vào một số vật thể quen thuộc, nhiều đối tượng thuộc môi trường trong nhà. Không phát hiện vật thể không đồng nghĩa với việc phía trước không có chướng ngại.
+Đây là một bản mẫu nghiên cứu, chưa phải thiết bị dẫn đường đã được kiểm chứng ngoài thực tế. Hệ thống tập trung vào một số vật thể quen thuộc, phần lớn thuộc môi trường trong nhà. Không phát hiện vật thể không đồng nghĩa phía trước không có chướng ngại.
 
-Ba nguyên tắc xuyên suốt là:
+Bốn nguyên tắc xuyên suốt:
 
-1. Detection, depth và đánh giá nguy cơ tiếp tục chạy khi người dùng gọi OCR hoặc VQA.
-2. Mô hình sinh câu trả lời không được dùng làm căn cứ khẳng định đường đi an toàn.
-3. Khi dữ liệu thiếu hoặc cũ, hệ thống cần thể hiện được sự không chắc chắn, thay vì đánh đồng với không có nguy cơ.
+1. Phát hiện, độ sâu và đánh giá nguy cơ **luôn chạy ở mọi chế độ**, kể cả khi người dùng đang đọc chữ, hỏi đáp hay đọc tiền.
+2. Mô hình sinh câu trả lời **không được dùng để khẳng định đường đi an toàn**.
+3. Khi dữ liệu thiếu, cũ hoặc lệch thời gian, hệ thống thể hiện sự không chắc chắn (`UNDETERMINED`) và nói rõ khi cảnh báo tạm ngừng, thay vì im lặng như thể không có nguy cơ.
+4. Chỉ cảnh báo mức cao mới phát âm thanh, để người dùng không bị quá tải thông tin.
 
-Trong tài liệu, phần “lý do lựa chọn” là diễn giải về sự phù hợp của thiết kế với bài toán. Đây không phải tuyên bố rằng dự án đã thử nghiệm tất cả công nghệ thay thế và chứng minh phương án hiện tại tốt nhất. Hành vi cụ thể được đối chiếu với mã nguồn; những con số hiệu năng chỉ được xem là kết quả thực nghiệm khi có dữ liệu đi kèm.
+Phần "lý do lựa chọn" trong tài liệu là diễn giải về sự phù hợp của thiết kế với bài toán, không phải tuyên bố đã so sánh mọi phương án thay thế. Các con số hiệu năng và độ chính xác chỉ được nêu khi có dữ liệu đo đi kèm.
 
 ## 2. Những khái niệm cần hiểu trước khi đọc kiến trúc
-
-Các thuật ngữ dưới đây được dùng nhiều trong dự án. Có thể hiểu chúng thông qua câu hỏi mà mỗi thành phần trả lời.
 
 | Khái niệm | Cách hiểu trong đề tài | Ví dụ |
 |---|---|---|
 | Detection — phát hiện đối tượng | Xác định trong ảnh có vật gì và vùng ảnh chứa vật đó | Tìm thấy một chiếc ghế, khoanh bằng hình chữ nhật |
-| Bounding box, viết tắt bbox | Hình chữ nhật bao quanh đối tượng | Bốn tọa độ giới hạn vùng chiếc ghế |
-| Tracking — theo dõi đối tượng | Ghép cùng một vật qua nhiều lần quan sát | Ghế ở hai ảnh liên tiếp vẫn mang mã `track_id=7` |
-| Depth — độ sâu | Mô tả quan hệ gần, xa của các điểm trong ảnh | Mặt ghế gần camera hơn bức tường phía sau |
-| ROI — vùng quan tâm | Phần ảnh đang cần phân tích riêng | Vùng bên trong bbox chiếc ghế |
-| Fusion — kết hợp kết quả | Ghép tên vật thể, hướng, độ gần và thời gian để đánh giá | Ghế ở giữa, tương đối gần, dữ liệu còn mới |
-| OCR — nhận dạng ký tự | Chuyển chữ trong ảnh thành văn bản | Đọc dòng chữ trên một biển báo |
-| VQA — hỏi đáp về ảnh | Nhận ảnh và câu hỏi, trả lời bằng ngôn ngữ | “Trong ảnh có những gì?” |
-| VLM — mô hình thị giác và ngôn ngữ | Mô hình xử lý đồng thời thông tin hình ảnh và văn bản | Mô hình được gọi bên trong dịch vụ VQA |
-| TTS — chuyển văn bản thành tiếng nói | Đọc một chuỗi văn bản thành âm thanh | Đọc lời cảnh báo bằng giọng tiếng Việt |
-| Suy luận | Dùng mô hình đã có trọng số để tạo kết quả từ dữ liệu mới | Đưa ảnh camera vào YOLO |
-| Backend | Phần triển khai thực hiện tác vụ phía sau một giao diện chung | VQA có thể dùng MLX-VLM hoặc bộ sinh chú thích cũ |
+| Bounding box (bbox) | Hình chữ nhật bao quanh đối tượng | Bốn tọa độ giới hạn vùng chiếc ghế |
+| Tracking — theo vết | Ghép cùng một vật qua nhiều khung hình | Ghế ở hai ảnh liên tiếp vẫn mang mã `track_id=7` |
+| Depth — độ sâu | Khoảng cách từ camera đến từng điểm trong ảnh | Mặt ghế cách camera khoảng 1,2 m |
+| Độ sâu metric / tương đối | Metric: ước lượng theo mét; tương đối: chỉ cho biết điểm nào gần hơn trong cùng một ảnh | Dự án dùng bản metric |
+| ROI — vùng quan tâm | Phần ảnh cần phân tích riêng | Vùng bên trong bbox chiếc ghế |
+| Hành lang đi lại | Vùng hình thang ở giữa ảnh, ước lượng phần đường người dùng sắp đi qua | Ghế nằm trong hình thang thì mới xét cảnh báo |
+| Fusion — hợp nhất | Ghép kết quả phát hiện, độ sâu và thời gian để đánh giá nguy cơ | Ghế ở giữa, cách 1,2 m, dữ liệu còn mới |
+| FSM — máy trạng thái | Quyết định dựa trên cả quan sát hiện tại lẫn trạng thái trước đó | Nhớ ghế đã được cảnh báo để không lặp lại liên tục |
+| OCR | Chuyển chữ trong ảnh thành văn bản | Đọc dòng chữ trên nhãn thuốc |
+| VQA / VLM | Hỏi đáp về ảnh / mô hình xử lý cả ảnh lẫn văn bản | "Cái áo này màu gì?" |
+| STT / TTS | Chuyển giọng nói thành chữ / chữ thành giọng nói | PhoWhisper nghe câu hỏi; `say` đọc câu trả lời |
+| Guardrail | Lớp kiểm tra chặn câu hỏi hoặc câu trả lời không được phép | Từ chối câu "Đi thẳng được không?" |
+| Lượng tử hóa 4-bit | Lưu trọng số mô hình với độ chính xác thấp hơn để giảm bộ nhớ | Qwen2.5-VL-3B bản 4-bit |
 
-Cần phân biệt **công nghệ thực thi** với **mô hình**. Chẳng hạn, PyTorch là thư viện dùng để thực hiện các phép tính học sâu; YOLOv8n là mô hình phát hiện vật thể. Tương tự, MLX-VLM là thư viện chạy mô hình thị giác và ngôn ngữ, còn Qwen2-VL là mô hình được lựa chọn cho nhánh đó.
+Cần phân biệt **công nghệ thực thi** với **mô hình**. PyTorch là thư viện thực hiện phép tính học sâu, YOLOv8s là mô hình phát hiện vật thể. Tương tự, MLX-VLM là thư viện chạy mô hình thị giác–ngôn ngữ, còn Qwen2.5-VL-3B là mô hình được chọn cho nhánh hỏi đáp.
 
 ## 3. Công nghệ nền tảng và lý do sử dụng
 
-### 3.1. Python: kết nối các thành phần của ứng dụng
+### 3.1. Python: kết nối các thành phần
 
-Python là ngôn ngữ chính của dự án. Nó được dùng để đọc cấu hình, quản lý camera, gọi mô hình, xử lý kết quả và điều phối âm thanh. Cấu hình CI hiện dùng Python 3.10; môi trường kiểm thử được chỉ định của dự án cũng sử dụng phiên bản này.
+Python (3.10) là ngôn ngữ chính: đọc cấu hình, quản lý camera, gọi mô hình, xử lý kết quả và điều phối âm thanh. Các thư viện cần thiết đều có giao diện Python, nên em tập trung vào cách phối hợp chúng thay vì viết lại thuật toán. Phép tính nặng được chuyển cho thư viện nền và GPU, không chạy bằng vòng lặp Python thuần.
 
-Lợi ích của Python trong đề tài là các thư viện cần thiết đều có giao diện Python, nên em có thể tập trung vào cách phối hợp chúng. So với viết toàn bộ bằng C++ hoặc Swift ngay từ đầu, cách này giảm lượng mã tích hợp và thuận tiện hơn khi thử nghiệm nhiều mô hình. Những phép tính nặng phần lớn được chuyển cho thư viện nền và thiết bị tính toán, thay vì thực hiện bằng vòng lặp Python thuần.
+Python không tự bảo đảm xử lý thời gian thực, và nhiều luồng không có nghĩa mọi đoạn mã chạy song song. Dự án dùng luồng chủ yếu để tách các công việc có nhịp khác nhau (camera, phát hiện, độ sâu, âm thanh, tác vụ theo yêu cầu); phần tính toán nặng nằm trong thư viện native nên vẫn tận dụng được GPU.
 
-Hạn chế là Python không tự bảo đảm xử lý thời gian thực. Việc tạo nhiều luồng cũng không có nghĩa mọi đoạn mã sẽ chạy song song hiệu quả. Dự án dùng luồng chủ yếu để tách các công việc có nhịp hoạt động khác nhau; mức tăng tốc thực tế còn phụ thuộc thư viện, GPU và tranh chấp tài nguyên.
+### 3.2. NumPy, OpenCV và Pillow
 
-### 3.2. NumPy, OpenCV và Pillow: ba vai trò khác nhau trong xử lý ảnh
+**NumPy** biểu diễn ảnh và bản đồ độ sâu bằng mảng số, giúp cắt vùng ảnh, lọc pixel hợp lệ hay tính phân vị trên cả vùng mà không cần vòng lặp từng pixel. **OpenCV** mở camera qua AVFoundation, đọc video, đổi kích thước ảnh, kiểm tra độ mờ và vẽ giao diện HUD. HUD phục vụ người hỗ trợ và giám khảo theo dõi; người khiếm thị dùng ứng dụng qua âm thanh và bàn phím. **Pillow** làm cầu nối khi API mô hình yêu cầu `PIL.Image`. OpenCV dùng thứ tự kênh BGR, còn mô hình nhận RGB, nên mọi adapter đều chuyển kênh màu trước khi suy luận.
 
-**NumPy** biểu diễn ảnh và bản đồ độ sâu bằng mảng số. Nhờ đó, chương trình có thể cắt một vùng ảnh, lọc pixel hợp lệ hoặc tính phân vị độ gần trên cả vùng. Nếu thao tác từng pixel bằng danh sách và vòng lặp thông thường, mã sẽ dài và khó tối ưu hơn. Trong dự án, NumPy là dạng dữ liệu chung giúp các mô-đun trao đổi ảnh thuận tiện.
+### 3.3. PyTorch và MPS: dùng GPU của máy Mac
 
-**OpenCV** phụ trách những việc gắn với camera và xử lý ảnh truyền thống: mở webcam qua AVFoundation trên macOS, đọc video, thay đổi kích thước ảnh, kiểm tra độ mờ và vẽ giao diện quan sát. Dùng cùng một thư viện cho camera, video thử nghiệm và cửa sổ hiển thị giúp bản mẫu đơn giản hơn việc xây riêng một giao diện desktop hoàn chỉnh. Tuy nhiên, HUD OpenCV chủ yếu phục vụ theo dõi và trình diễn; đây chưa phải giao diện tiếp cận hoàn thiện cho người khiếm thị.
+PyTorch chạy YOLO, Depth Anything, PhoWhisper và mô hình nhận diện tiền. Với thiết bị `mps`, phép tính được đưa sang GPU Apple qua Metal Performance Shaders. Thiết bị đích là Apple Silicon chứ không phải GPU NVIDIA, nên dự án không dùng thư viện chỉ chạy trên CUDA. Các adapter kiểm tra MPS và chuyển sang CPU khi MPS không sẵn sàng.
 
-**Pillow** làm cầu nối khi các bộ xử lý ảnh của mô hình nhận đối tượng `PIL.Image`. Một chi tiết cần chú ý là OpenCV thường dùng thứ tự kênh màu BGR, trong khi đầu vào của các mô hình ở đây được chuyển sang RGB. Nếu bỏ qua bước chuyển này, hình vẫn có đủ ba kênh nhưng màu sắc bị diễn giải sai.
+Core ML là hướng tối ưu đáng cân nhắc, nhưng mã hiện tại chưa chuyển mô hình sang Core ML. Giữ đường PyTorch giúp tái sử dụng trực tiếp cách nạp mô hình; chuyển sang Core ML sẽ cần thêm bước chuyển đổi và kiểm tra tính tương đương đầu ra.
 
-Ba thư viện không thay thế hoàn toàn cho nhau: NumPy là nơi chứa và tính toán trên dữ liệu, OpenCV quản lý nhiều thao tác thị giác và camera, còn Pillow hỗ trợ định dạng ảnh mà một số API mô hình yêu cầu.
+### 3.4. Ultralytics và Transformers
 
-### 3.3. PyTorch và MPS: sử dụng GPU của máy Mac
+**Ultralytics** cung cấp API nạp và chạy YOLO (cả YOLOv8 cho vật cản và YOLO11 cho tiền). Adapter của dự án lấy bbox, nhãn và độ tin cậy rồi chuyển sang kiểu dữ liệu nội bộ. [Tài liệu Ultralytics](https://docs.ultralytics.com/).
 
-PyTorch cung cấp các phép tính tensor và môi trường chạy mô hình học sâu. Trong dự án, nhánh YOLO và Depth Anything sử dụng hệ sinh thái này. Khi chọn thiết bị `mps`, chương trình hướng các phép tính được hỗ trợ sang GPU thông qua backend dành cho macOS. MPS ở đây là một đường thực thi của PyTorch, không phải một mô hình riêng.
+**Hugging Face Transformers** nạp Depth Anything V2, PhoWhisper và nhánh VQA cũ (BLIP, MarianMT). Mọi lời gọi `from_pretrained` đi qua `src/runtime/model_loading.py`, nơi đặt `local_files_only` và thư mục cache `models/weights/huggingface/`, nên ứng dụng không bao giờ tự tải mô hình lúc chạy.
 
-Lựa chọn này phù hợp vì thiết bị đích là Apple Silicon, không phải GPU NVIDIA. Các adapter detection và depth có kiểm tra khả năng dùng MPS và chuyển sang CPU khi MPS không sẵn sàng. Đây là dự phòng khi chọn thiết bị, không nên hiểu là mọi lỗi phát sinh giữa lúc suy luận đều được tự động khắc phục bằng CPU.
+### 3.5. MLX và MLX-VLM: nhánh hỏi đáp trên Apple Silicon
 
-Core ML là một hướng tối ưu đáng cân nhắc trong quá trình phát triển, nhưng mã hiện tại chưa chạy các mô hình qua Core ML. Giữ đường PyTorch ở giai đoạn này giúp tái sử dụng trực tiếp cách nạp mô hình đang có; việc chuyển sang Core ML sẽ cần thêm bước chuyển đổi và kiểm tra tính tương đương của đầu ra.
+MLX là framework tính toán của Apple dành cho Apple Silicon; MLX-VLM xây trên MLX để chạy mô hình thị giác–ngôn ngữ. Dự án dùng nhánh này cho backend VQA mặc định. [Tài liệu MLX](https://ml-explore.github.io/mlx/build/html/index.html), [MLX-VLM](https://github.com/Blaizzy/mlx-vlm).
 
-### 3.4. Ultralytics và Transformers: giảm công việc tích hợp mô hình
+Trên M1 16 GB, MLX cho phép chạy bản mô hình 4-bit với bộ nhớ hợp nhất mà không phải sao chép dữ liệu giữa CPU và GPU. MLX và PyTorch cùng tồn tại trong một tiến trình nhưng không có bộ lập lịch GPU chung: khi VQA chạy, phát hiện và độ sâu vẫn tiếp tục nhưng có thể chậm đi.
 
-Thư viện **Ultralytics** cung cấp API nạp YOLO và suy luận detection. Adapter của dự án gọi API này, lấy bbox, nhãn và độ tin cậy rồi chuyển sang kiểu dữ liệu nội bộ. Cách làm này tránh phải tự triển khai toàn bộ phần tiền xử lý và giải mã đầu ra của YOLO. [Tài liệu YOLOv8 của Ultralytics](https://docs.ultralytics.com/models/yolov8/).
+### 3.6. Âm thanh trên macOS
 
-**Hugging Face Transformers** được dùng để nạp bộ xử lý ảnh và mô hình Depth Anything, đồng thời hỗ trợ BLIP và MarianMT trong nhánh VQA cũ. Vai trò của thư viện là thống nhất cách khởi tạo, tiền xử lý và gọi mô hình. Trong runtime offline, dự án truyền `local_files_only=True` để tìm tài nguyên đã có trên máy.
+Giọng đọc tiếng Việt dùng lệnh `say` của macOS với giọng `Linh`, không cần thêm mô hình tổng hợp tiếng nói. Mỗi lần gọi `say` mất khoảng 0,8 giây khởi động, quá chậm cho cảnh báo. Vì vậy các câu cảnh báo ngắn ("ghế phía trước", "người bên trái") được dựng sẵn thành tệp WAV ở chế độ nền lúc khởi động, rồi phát qua **một luồng âm thanh luôn mở** của thư viện `sounddevice`. Đo trên máy thật, độ trễ từ lệnh phát đến khi nghe thấy giảm từ 867 ms (gọi `say`) xuống 72 ms (clip dựng sẵn). Câu dài như kết quả OCR/VQA vẫn đọc bằng `say`.
 
-Việc sử dụng thư viện tích hợp sẵn giúp mã ngắn hơn, nhưng cũng làm dự án phụ thuộc vào API và phiên bản của chúng. Vì `requirements.txt` chủ yếu quy định phiên bản tối thiểu, hai lần cài đặt ở những thời điểm khác nhau chưa chắc tạo ra cùng một môi trường.
+Micro cũng dùng `sounddevice` để thu câu hỏi ở 16 kHz.
 
-### 3.5. MLX và MLX-VLM: phục vụ nhánh hỏi đáp trên Apple Silicon
+### 3.7. Cấu hình, dữ liệu dùng chung và kiểm thử
 
-MLX là framework tính toán hướng tới Apple Silicon. MLX-VLM xây dựng trên MLX để chạy các mô hình kết hợp ảnh và ngôn ngữ. Dự án dùng nhánh này cho backend VQA mặc định trong YAML. [Tài liệu MLX](https://ml-explore.github.io/mlx/build/html/index.html) và [repository MLX-VLM](https://github.com/Blaizzy/mlx-vlm).
+**YAML** lưu tham số trong ba tệp `configs/app_config.yaml`, `model_config.yaml`, `fusion_rules.yaml`. **Dataclass đóng băng** (`frozen=True`) và enum mô tả dữ liệu dùng chung giữa các mô-đun (mục 5.4). `time.monotonic()` đo thời gian mà không bị ảnh hưởng khi người dùng chỉnh giờ hệ thống.
 
-Trong bối cảnh M1 16 GB, hướng tiếp cận này cho phép sử dụng bản mô hình đã lượng tử hóa và tích hợp qua một adapter riêng. Lý do lựa chọn là sự phù hợp với nền tảng đích, chưa phải kết luận MLX luôn nhanh hơn PyTorch cho mọi tác vụ. Muốn kết luận về tốc độ cần đo cùng ảnh, cùng câu hỏi và cùng điều kiện tải.
-
-MLX và PyTorch cùng tồn tại trong tiến trình nhưng không có nghĩa ứng dụng đã có bộ lập lịch GPU chung. Khi VQA hoạt động, tài nguyên vẫn có thể bị cạnh tranh với detection và depth. Việc tách worker giữ các vòng xử lý tiếp tục hoạt động về mặt kiến trúc; nó chưa bảo đảm độ trễ của chúng không tăng.
-
-### 3.6. YAML, dataclass và các công cụ hỗ trợ
-
-**YAML** lưu những tham số như nguồn camera, tên model, ngưỡng confidence và giọng đọc. PyYAML đọc các tệp này thành cấu trúc dữ liệu Python. So với đặt mọi giá trị trực tiếp trong mã, cấu hình riêng dễ kiểm tra và điều chỉnh hơn. Tuy nhiên, một khóa chỉ có hiệu lực khi chương trình thực sự đọc và truyền nó đến thành phần tương ứng; dự án hiện còn một số khóa chưa được nối đầy đủ.
-
-**Dataclass và enum** giúp mô tả dữ liệu chung. Ví dụ, mức rủi ro được biểu diễn bằng `RiskLevel`, thay vì mỗi mô-đun tự đặt một chuỗi khác nhau. Các tiện ích `threading`, hàng đợi và khóa được dùng để điều phối công việc giữa các luồng. `time.monotonic()` đo khoảng thời gian mà không phụ thuộc việc người dùng chỉnh giờ hệ thống.
-
-Ngoài các thư viện chính, `requirements.txt` còn khai báo `torchvision`, `scipy`, `scikit-image` và `tqdm`. Đây là các thành phần hỗ trợ hệ sinh thái xử lý ảnh, mô hình và công cụ; không nên trình bày chúng như bốn nhánh chức năng độc lập của ứng dụng.
-
-### 3.7. Âm thanh macOS và kiểm thử tự động
-
-Ứng dụng dùng lệnh `say` để đọc văn bản và `afplay` để phát tệp âm thanh. Giải pháp tận dụng công cụ đã có trên macOS, giảm nhu cầu bổ sung một mô hình tổng hợp tiếng nói riêng. Giọng `Linh` và tốc độ đọc được truyền từ cấu hình; khả năng dùng giọng phụ thuộc môi trường máy thực tế.
-
-Dự án sử dụng `unittest` cho kiểm thử Python và GitHub Actions để tự động kiểm tra mã, chạy test, thử pipeline, đóng gói và tạo bản phát hành theo tag. Những kiểm tra này giúp phát hiện lỗi hồi quy, nhưng CI chạy CPU trên Ubuntu không đại diện cho trải nghiệm camera, giọng nói và GPU trên M1.
+Dự án dùng `unittest` (399 test) và GitHub Actions để tự động lint, chạy test, chạy thử pipeline với nguồn giả lập và đóng gói. CI chạy trên Ubuntu với PyTorch CPU, nên các thành phần chỉ có trên Mac (MPS, MLX, Apple Vision, camera, `say`) được mô phỏng; CI không thay thế kiểm thử trên M1.
 
 ## 4. Các mô hình được sử dụng và sự đánh đổi khi lựa chọn
 
-### 4.1. YOLOv8n: nhận biết vật thể với chi phí phù hợp
+### 4.1. YOLOv8s: phát hiện vật cản
 
-YOLOv8n là phiên bản nano của dòng YOLOv8. Mô hình nhận ảnh và trả về các vùng có vật thể, tên lớp và confidence. Tài liệu chính thức liệt kê khoảng 3,2 triệu tham số cho bản nano, thấp hơn các bản s, m, l và x trong cùng dòng. Bản nhỏ là một điểm khởi đầu phù hợp khi cần chừa tài nguyên cho các mô hình khác. [Thông số YOLOv8](https://docs.ultralytics.com/models/yolov8/).
+YOLOv8s là bản "small" của dòng YOLOv8, khoảng 11 triệu tham số, huấn luyện trên COCO (80 lớp). Ban đầu dự án dùng bản nano YOLOv8n (3,2 triệu tham số). Khi đánh giá trên COCO, em thấy bản nano bỏ sót nhiều đồ nội thất, đúng loại vật cản quan trọng nhất trong nhà: recall ghế tăng từ 0,30 lên 0,42 và bàn ăn từ 0,33 lên 0,46 khi đổi sang bản small. Đổi lại, tốc độ trên M1 giảm từ khoảng 27 xuống 17 khung hình/giây, vẫn đủ cho cảnh báo người đi bộ. `yolov8n.pt` được giữ trong repo làm dự phòng khi thiếu `yolov8s.pt`.
 
-Trong dự án, trọng số được nạp từ `models/weights/yolov8n.pt`. Cấu hình hiện giữ 24 lớp đối tượng, dù chú thích YAML còn ghi 21. Danh sách `enabled_classes` quyết định lớp nào được giữ lại sau nhận diện; `alert_classes` là tập con được xét phát cảnh báo. Nhận ra một cuốn sách để mô tả cảnh và phát cảnh báo va chạm là hai nhu cầu khác nhau, nên cần hai danh sách này.
+Cấu hình giữ 24 lớp liên quan (`enabled_classes`), trong đó 13 lớp được xét cảnh báo (`alert_classes`): người, chó, mèo, ghế, sofa, giường, bàn ăn, tủ lạnh, bồn cầu, bồn rửa, laptop, ti vi, điện thoại. Nhận ra một cuốn sách để mô tả cảnh và cảnh báo va chạm là hai nhu cầu khác nhau, nên cần hai danh sách.
 
-So với chọn một bản YOLO lớn hơn, bản nano hướng tới giảm chi phí tính toán. Đổi lại, mô hình nhỏ có thể bỏ sót vật thể nhỏ, bị che hoặc khó nhận dạng. Không có phép đo trong tài liệu này chứng minh YOLOv8n tốt hơn mọi mô hình detection khác trên cảnh sử dụng của đề tài. Lựa chọn hiện tại chủ yếu hợp lý ở khía cạnh tích hợp và ngân sách tài nguyên.
+Ngưỡng độ tin cậy của YOLO là 0,25 để giữ nhiều vật. Tuy nhiên vật có độ tin cậy dưới 0,45 được đọc là "vật cản" thay vì tên lớp, vì ở ngưỡng thấp mô hình hay gọi nhầm (ví dụ bàn thành "giường"); trên COCO, độ chính xác của tên lớp tăng từ 0,743 lên 0,865 khi chỉ đọc tên ở ngưỡng 0,45.
 
-Ngưỡng confidence đang được `app.py` lấy từ YAML là 0,25. Confidence thể hiện mức tự tin của mô hình đối với nhận diện, không phải xác suất đường đi an toàn. Giảm ngưỡng có thể giữ lại nhiều dự đoán hơn nhưng cũng cần kiểm soát nhận nhầm bằng đánh giá thực tế.
+### 4.2. Depth Anything V2 Metric-Indoor Small: ước lượng khoảng cách theo mét
 
-### 4.2. Depth Anything V2 Small: bổ sung thông tin gần, xa từ một camera
+Phát hiện cho biết "vật gì, ở đâu trong ảnh"; độ sâu cho biết "cách bao xa". Depth Anything V2 là mô hình ước lượng độ sâu từ **một** ảnh, nên không cần camera kép hay cảm biến khoảng cách. Dự án dùng bản **Metric-Indoor Small** (`depth-anything/Depth-Anything-V2-Metric-Indoor-Small-hf`), được tinh chỉnh để trả khoảng cách theo mét cho cảnh trong nhà. [Model card](https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Indoor-Small-hf).
 
-Detection cho biết “vật gì, ở đâu trong ảnh”, còn Depth Anything V2 Small bổ sung quan hệ gần, xa. Đây là mô hình ước lượng độ sâu đơn mục, tức dùng một ảnh từ một camera. Bản Small là biến thể nhỏ của họ mô hình; checkpoint dự án dùng qua Transformers là `depth-anything/Depth-Anything-V2-Small-hf`. [Model card chính thức](https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf).
+Phiên bản đầu dùng bản **tương đối** (relative): mỗi khung hình được chuẩn hóa về 0–1, nên một vật gần có thể bị đánh giá là "xa" khi sàn sát chân còn gần hơn. Đánh giá trên NYU Depth V2 cho thấy cách này chỉ đưa 16% vật trong 1,5 m lên mức cảnh báo cao. Chuyển sang bản metric giải quyết vấn đề: khoảng cách của một vật không còn phụ thuộc phần còn lại của khung hình.
 
-Điểm phù hợp với đề tài là không cần thêm camera thứ hai hoặc cảm biến đo khoảng cách chuyên dụng. So với triển khai một hệ thống camera stereo, ứng dụng giữ được phần cứng đơn giản hơn. So với các biến thể lớn trong cùng họ, lựa chọn Small nhằm giảm áp lực tính toán. Những ưu điểm về triển khai này không đồng nghĩa với việc camera thường đo khoảng cách chính xác như cảm biến đã hiệu chuẩn.
+Mô hình đơn ảnh vẫn ước lượng thang mét lệch theo camera và độ phân giải. Trên NYU ở 256 px, mô hình ước lượng xa hơn thực tế khoảng 1,66 lần, nên kết quả được nhân với hệ số `depth.metric_scale` (mặc định 0,60). Với camera thật, hệ số này cần hiệu chỉnh bằng `scripts/calibrate_depth.py`: đặt camera trước một mặt phẳng ở các khoảng cách đã đo bằng thước. Sau hiệu chỉnh, sai số trung vị trên NYU khoảng 0,2 m nhưng có ca lệch hơn 0,7 m. Vì vậy câu cảnh báo **không bao giờ đọc số mét**.
 
-Adapter yêu cầu kích thước xử lý 256 × 256, sau đó nội suy kết quả về kích thước ảnh gốc để đối chiếu với bbox. Kích thước nhỏ giúp giới hạn công việc suy luận, nhưng có thể làm mất chi tiết của chướng ngại nhỏ. Nhịp depth được điều hòa bằng khoảng thời gian 0,125 giây trong worker; 8 lần mỗi giây là mục tiêu điều phối, không phải tốc độ luôn đạt được.
+Ảnh được thu về 256 × 256 trước khi suy luận để giới hạn thời gian tính, rồi nội suy kết quả về kích thước ảnh gốc. Nhánh độ sâu chạy khoảng 8 lần mỗi giây, cố ý thấp hơn nhánh phát hiện để nhường GPU. Nếu mô hình không nạp được, adapter trả bản đồ có mặt nạ hợp lệ toàn `false`, và mọi quyết định nguy cơ trở thành `UNDETERMINED`.
 
-Điều quan trọng nhất là **đầu ra hiện được dùng như độ gần tương đối**. Ví dụ, điểm 0,8 cho chiếc ghế và 0,3 cho bức tường biểu thị quan hệ gần hơn trong khung hình sau chuẩn hóa. Không thể suy ra chiếc ghế cách người dùng đúng 0,8 mét. Khi thành phần trong cảnh thay đổi, thang chuẩn hóa cũng có thể thay đổi.
+### 4.3. Apple Vision và EasyOCR: đọc chữ theo yêu cầu
 
-Nếu mô hình không nạp được, adapter trả bản đồ có `valid_mask` toàn false. Các số 0 trong mảng lúc này chỉ là dữ liệu giữ chỗ; chúng không được coi là phép đo độ sâu hợp lệ.
+OCR chính dùng **Apple Vision** (framework có sẵn trên macOS, gọi qua `pyobjc`), hỗ trợ tiếng Việt và tiếng Anh và thường trả kết quả trong 0,1–0,6 giây. **EasyOCR** được giữ làm dự phòng khi Vision không nạp được hoặc lỗi khi đọc; nó chậm hơn nhiều (0,5–7,6 giây mỗi ảnh) và kém chính xác hơn. [EasyOCR](https://github.com/JaidedAI/EasyOCR).
 
-### 4.3. EasyOCR: đọc chữ theo yêu cầu
+Trong quá trình chạy thật, em gặp trường hợp Vision thỉnh thoảng **không bao giờ trả về** ở lần gọi đầu tiên của tiến trình. Một luồng Python bị treo không thể bị huỷ, nên Vision được chuyển vào **một tiến trình phụ riêng** (`src/ocr/vision_worker.py`), khởi động và gọi thử ngay khi mở ứng dụng. Nếu một lần đọc vượt 3 giây, ứng dụng dùng EasyOCR cho riêng lần đó, lưu stack lúc treo vào `logs/vision_hang/`, rồi tắt và khởi động lại tiến trình Vision. Sau 3 lần treo liên tiếp, ứng dụng chỉ dùng EasyOCR.
 
-EasyOCR là bộ công cụ nhận dạng văn bản, gồm bước tìm vùng chữ và đọc nội dung trong các vùng đó. Thư viện hỗ trợ nhiều ngôn ngữ; dự án khởi tạo Reader với tiếng Việt và tiếng Anh. [Repository EasyOCR](https://github.com/JaidedAI/EasyOCR).
+Sau khi nhận dạng, các vùng chữ được gom thành dòng theo đường chân chữ và độ chồng lấp chiều cao, rồi sắp từ trên xuống và từ trái sang phải. Cách này đọc đúng phần lớn nhãn và biển, nhưng chưa phân tích bố cục nhiều cột hay bảng.
 
-Lý do phù hợp với bản mẫu là Reader cung cấp trực tiếp vị trí, văn bản và confidence, giúp ứng dụng tập trung vào chất lượng ảnh và thứ tự đọc. So với việc tự huấn luyện cả hệ thống OCR, cách này giảm nhiều công việc chuẩn bị dữ liệu. So với dùng VLM để đọc mọi văn bản, một nhánh OCR riêng giúp quy trình dễ kiểm tra hơn và trả được các vùng chữ đã nhận dạng.
+### 4.4. Qwen2.5-VL-3B-Instruct 4-bit: trả lời câu hỏi về ảnh
 
-PaddleOCR hoặc các công cụ OCR khác vẫn là phương án có thể đánh giá, nhưng mã hiện chỉ triển khai EasyOCR. Khóa `engine: easyocr | paddleocr` trong chú thích cấu hình chưa tạo ra cơ chế chuyển engine thực tế. Dự án cũng chưa ghim rõ phiên bản từng trọng số con của EasyOCR trong manifest, nên cần tránh mô tả quá cụ thể một kiến trúc OCR con mà repository chưa xác nhận.
+Qwen2.5-VL là mô hình thị giác–ngôn ngữ nhận cả ảnh lẫn câu hỏi; bản Instruct được huấn luyện để làm theo chỉ dẫn, nên phù hợp hơn một bộ chỉ sinh chú thích ảnh. Dự án dùng snapshot `mlx-community/Qwen2.5-VL-3B-Instruct-4bit`, lưu tại `models/weights/qwen2_5_vl_3b_4bit`, chỉ nạp ở lần hỏi đầu tiên. [Model card Qwen2.5-VL-3B-Instruct](https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct).
 
-Reader chỉ được nạp khi có yêu cầu đầu tiên đi qua kiểm tra chất lượng ảnh. Mã truyền `gpu=True` khi thiết bị ứng dụng là `mps`; điều này chưa đủ chứng minh OCR thực sự chạy trên MPS ở môi trường hiện tại. Muốn ghi kết luận đó cần kiểm tra Reader và đo trên máy đích.
+Chọn bản 3B lượng tử hóa 4-bit là đánh đổi theo bộ nhớ của M1 16 GB, nơi mô hình phải chạy cùng YOLO, Depth Anything và PhoWhisper. Ảnh được thu nhỏ giữ tỉ lệ, cạnh dài tối đa 512 px; mô hình sinh tối đa 128 token với temperature 0 (luôn chọn từ có xác suất cao nhất, nên cùng ảnh và câu hỏi cho cùng câu trả lời). Prompt yêu cầu trả lời bằng tiếng Việt, một hoặc hai câu, tối đa 25 từ. Thời gian trả lời trung vị đo được là 2,67 giây.
 
-### 4.4. Qwen2-VL-2B-Instruct 4-bit: trả lời câu hỏi về ảnh
+Mô hình vẫn có thể nhầm vị trí trái/phải, nhầm đối tượng hoặc suy diễn chi tiết không có trong ảnh. Vì vậy câu trả lời chỉ hỗ trợ mô tả; quyết định cảnh báo không bao giờ đi qua VLM (mục 8.3).
 
-Qwen2-VL là mô hình kết hợp thông tin thị giác và ngôn ngữ. Biến thể Instruct được thiết kế để nhận chỉ dẫn hoặc câu hỏi; vì vậy phù hợp hơn một bộ chỉ sinh chú thích ảnh khi người dùng muốn hỏi nội dung cụ thể. [Model card Qwen2-VL-2B-Instruct](https://huggingface.co/Qwen/Qwen2-VL-2B-Instruct).
+### 4.5. PhoWhisper-small: nghe câu hỏi tiếng Việt
 
-YAML chọn snapshot `mlx-community/Qwen2-VL-2B-Instruct-4bit`, lưu tại `models/weights/qwen2_vl_2b_4bit`. “4-bit” nói đến lượng tử hóa: một phần trọng số được biểu diễn với độ chính xác số thấp hơn để giảm dung lượng. Lợi ích kỳ vọng là tiết kiệm bộ nhớ so với bản có độ chính xác cao hơn; đổi lại có thể ảnh hưởng chất lượng. Tổng RAM khi chạy còn gồm bộ xử lý ảnh, dữ liệu trung gian và các model khác, nên không thể tính chỉ từ kích thước trọng số.
+PhoWhisper (VinAI) là mô hình Whisper được tinh chỉnh cho tiếng Việt, gồm nhiều giọng vùng miền. Bản small (`vinai/PhoWhisper-small`, khoảng 1 GB) chạy trên MPS, nhận dạng khoảng 0,7 giây mỗi câu khi đã nạp. Mô hình chỉ nạp ở lần bấm `Q` đầu tiên (khoảng 4,5 giây). [Model card PhoWhisper-small](https://huggingface.co/vinai/PhoWhisper-small).
 
-Chọn bản 2B thay vì một VLM lớn hơn là đánh đổi theo tài nguyên M1 16 GB. Dự án còn thu nhỏ cạnh dài ảnh xuống tối đa 512 pixel và giới hạn sinh tối đa 64 token. Token là đơn vị xử lý văn bản của mô hình, không tương đương một từ tiếng Việt. Bộ kiểm tra riêng tiếp tục giới hạn câu trả lời của backend ở một câu và tối đa 25 đơn vị phân tách bằng khoảng trắng.
+Một điểm em phát hiện khi thử nghiệm: trên đoạn ghi âm im lặng, PhoWhisper **tự bịa ra cả một câu**. Vì vậy ứng dụng chỉ gọi mô hình khi bộ phát hiện tiếng nói xác nhận có người nói (mục 8.2).
 
-So với backend BLIP cũ, điểm khác biệt trong mã là Qwen nhận cả ảnh và câu hỏi. Tuy nhiên, mô hình vẫn có thể mô tả sai hoặc suy diễn chi tiết không có trong ảnh. Do đó, câu trả lời chỉ hỗ trợ mô tả; quyết định cảnh báo không đi qua VLM.
+### 4.6. YOLO11s nhận diện tiền Việt Nam
 
-### 4.5. BLIP và MarianMT: phương án mô tả ảnh được giữ lại
+Phiên bản đầu đọc mệnh giá bằng OCR cộng luật tìm số, nhưng dễ sai khi tờ tiền gấp hoặc nghiêng. Phiên bản hiện tại dùng một mô hình **YOLO11s huấn luyện riêng** trên ảnh tiền Việt Nam (dự án *VND_Object_Detection*), phát hiện trực tiếp 9 mệnh giá từ 1.000 đến 500.000 đồng, đọc được nhiều tờ cùng lúc. Trọng số `models/weights/vnd_yolo11s.pt` được chép thủ công vì không có trên kho mô hình công khai. Ngưỡng tin cậy 0,5 được chọn trên tập kiểm định của dự án kia (0,4–0,6 cho kết quả tốt nhất, 0,8 bỏ sót nhiều tờ).
 
-Backend `legacy_caption` gồm hai bước: BLIP tạo chú thích ảnh bằng tiếng Anh, sau đó MarianMT với checkpoint `Helsinki-NLP/opus-mt-en-vi` dịch sang tiếng Việt. Hai mô hình tương ứng với hai nhiệm vụ rõ ràng: hiểu ảnh để sinh mô tả và dịch văn bản. [Model card BLIP](https://huggingface.co/Salesforce/blip-image-captioning-base), [model card OPUS-MT Anh–Việt](https://huggingface.co/Helsinki-NLP/opus-mt-en-vi).
+Mô hình nạp và chạy thử ở chế độ nền 8 giây sau khi mở ứng dụng, để không tranh GPU với phát hiện và độ sâu lúc khởi động. Ứng dụng không kiểm tra tiền thật hay giả.
 
-Cách chia này thuận tiện cho một chức năng mô tả cảnh tổng quát và tận dụng các checkpoint có sẵn. Hạn chế là sai sót có thể xuất hiện ở cả bước mô tả lẫn bước dịch. Hơn nữa, triển khai legacy hiện không dùng câu hỏi để điều khiển nội dung caption, nên không nên xem nó tương đương một hệ hỏi đáp ảnh đầy đủ.
+### 4.7. BLIP và MarianMT: phương án mô tả ảnh được giữ lại
 
-Backend legacy là lựa chọn cấu hình được giữ lại, không phải mô hình tự động được nạp khi Qwen lỗi. Khi backend đang chọn thất bại, dịch vụ VQA dùng thông tin detection/risk để tạo câu dự phòng, tránh tự động nạp thêm một nhóm mô hình nặng.
+Backend `legacy_caption` gồm BLIP sinh chú thích tiếng Anh và MarianMT (`Helsinki-NLP/opus-mt-en-vi`) dịch sang tiếng Việt. Đây là phương án đầu tiên của nhánh mô tả cảnh, được giữ làm lựa chọn cấu hình. Hạn chế là sai sót có thể ở cả hai bước, và caption không phụ thuộc câu hỏi, nên nó không phải một hệ hỏi đáp thật sự.
 
-### 4.6. Bảng đối chiếu vai trò và thời điểm nạp
+### 4.8. Bảng đối chiếu vai trò và thời điểm nạp
 
-| Thành phần | Nhiệm vụ | Thời điểm nạp | Giới hạn chính |
+| Thành phần | Nhiệm vụ | Thời điểm nạp | Khi thiếu hoặc lỗi |
 |---|---|---|---|
-| YOLOv8n | Tìm và phân loại vật thể | Khi khởi tạo ứng dụng | Chỉ nhận biết trong phạm vi lớp và khả năng của model; thiếu weights làm khởi động thất bại |
-| Depth Anything V2 Small | Ước lượng độ gần tương đối | Thử nạp khi khởi tạo | Chưa cung cấp khoảng cách mét đã hiệu chuẩn; lỗi nạp tạo depth không hợp lệ |
-| EasyOCR | Đọc văn bản vi/en | Lần yêu cầu phù hợp đầu tiên | Phụ thuộc chất lượng ảnh, trọng số local và môi trường thư viện |
-| Qwen2-VL qua MLX-VLM | Trả lời hoặc mô tả ảnh | Lần yêu cầu hợp lệ đầu tiên nếu chọn backend này | Có thể suy diễn sai; tranh chấp tài nguyên với pipeline liên tục |
-| BLIP + MarianMT | Mô tả ảnh rồi dịch | Khi gọi backend legacy lần đầu | Không điều kiện hóa câu trả lời theo câu hỏi trong triển khai hiện tại |
+| YOLOv8s (dự phòng YOLOv8n) | Phát hiện vật cản | Lúc khởi động | Thiếu cả hai tệp thì không khởi động được |
+| Depth Anything V2 Metric-Indoor Small | Khoảng cách theo mét | Lúc khởi động | Bản đồ không hợp lệ → nguy cơ `UNDETERMINED`, ứng dụng nói cảnh báo tạm ngừng |
+| Apple Vision / EasyOCR | Đọc chữ | Vision: lúc khởi động (tiến trình phụ); EasyOCR: khi cần | Vision treo → EasyOCR cho lần đó |
+| Qwen2.5-VL-3B 4-bit (MLX) | Hỏi đáp về ảnh | Lần hỏi đầu tiên | Câu hỏi mô tả cảnh → mô tả từ kết quả phát hiện; câu hỏi khác → "Chưa trả lời được…" |
+| PhoWhisper-small | Nghe câu hỏi | Lần bấm `Q` đầu tiên | Hỏi câu mặc định "Phía trước có gì?" |
+| YOLO11s tiền Việt Nam | Mệnh giá | Chạy thử nền 8 giây sau khởi động | Phím `M` báo chưa có mô hình |
+| BLIP + MarianMT | Mô tả ảnh (legacy) | Khi chọn backend này | Không dùng mặc định |
 
-Nạp chậm, hay *lazy loading*, chỉ trì hoãn lúc đưa model vào bộ nhớ. Mã hiện giữ model để tái sử dụng; không nên hiểu là hoàn thành mỗi yêu cầu thì model được tự động giải phóng.
+Mô hình đã nạp được giữ lại để dùng tiếp; ứng dụng không tự giải phóng sau mỗi yêu cầu.
 
 ## 5. Kiến trúc tổng thể và lý do tổ chức
 
-### 5.1. Một ứng dụng, nhiều mô-đun và nhiều luồng
+![Sơ đồ kiến trúc hệ thống](docs/architecture-flow.png)
 
-Dự án được tổ chức dưới dạng ứng dụng nguyên khối có mô-đun: mọi thành phần chạy trong một tiến trình Python, nhưng được chia thành các nhóm mã có trách nhiệm riêng. Không có máy chủ trung gian hoặc dịch vụ cloud trong đường xử lý chính.
+### 5.1. Một tiến trình, nhiều mô-đun và nhiều luồng
 
-Cách tổ chức này phù hợp với một thiết bị cục bộ. Ảnh NumPy có thể được chuyển giữa các thành phần mà không cần xây giao thức mạng. So với tách thành nhiều dịch vụ ngay từ đầu, thiết kế hiện tại giảm công việc triển khai và giao tiếp. Đổi lại, các mô-đun chia sẻ tài nguyên và một lỗi native nghiêm trọng có thể làm dừng cả tiến trình.
+Dự án là một ứng dụng nguyên khối có mô-đun: mọi thành phần chạy trong một tiến trình Python (trừ tiến trình phụ của Apple Vision), chia thành các nhóm mã có trách nhiệm riêng. Không có máy chủ trung gian hay dịch vụ đám mây. Ảnh NumPy được chuyển trực tiếp giữa các thành phần, không cần giao thức mạng. Đổi lại, các mô-đun chia sẻ tài nguyên và một lỗi native nghiêm trọng có thể dừng cả tiến trình.
 
-Các công việc chạy theo những nhịp khác nhau: camera liên tục thu ảnh; detection nhận diện rồi đánh giá nguy cơ; depth tạo bản đồ gần, xa; audio phát âm thanh. OCR hoặc VQA có worker theo yêu cầu. `AppRunner` vận hành vòng lặp giao diện và nhận phím bấm.
+`app.py` đọc cấu hình, tạo các thành phần và giao cho `SystemCoordinator` (`src/runtime/system_coordinator.py`) điều phối. Các luồng chạy theo nhịp khác nhau:
 
-Fusion là một bước logic riêng nhưng hiện chạy trong **worker detection**, không có một worker fusion độc lập. Phân biệt này giúp đọc sơ đồ chức năng mà không nhầm mỗi khối đều tương ứng với một luồng.
+| Luồng | Nhiệm vụ |
+|---|---|
+| Camera | Thu ảnh liên tục, phân phối vào hai bộ đệm |
+| Detection | YOLO → tracking → đồng bộ với độ sâu → đánh giá nguy cơ → gom cảnh báo |
+| Depth | Depth Anything, khoảng 8 Hz |
+| Âm thanh | Hàng đợi ưu tiên, phát clip và giọng đọc |
+| Theo yêu cầu | OCR, VQA (gồm thu micro và nhận dạng giọng nói) hoặc nhận diện tiền; mỗi lần một tác vụ |
+| Giám sát sức khoẻ | Mỗi 0,5 giây kiểm tra camera, độ sâu, phát hiện; tự về chế độ Cảnh báo |
+| Giao diện (`AppRunner`) | Vòng lặp cửa sổ OpenCV và phím bấm |
+
+Bước hợp nhất (fusion) là một bước logic nhưng chạy trong luồng detection, không có luồng riêng.
 
 ### 5.2. Phân chia trách nhiệm
 
 | Nhóm | Trách nhiệm | Lý do tách riêng |
 |---|---|---|
-| Thu nhận ảnh | Mở nguồn ảnh, gắn thời gian, phát frame | Tránh nhiều thành phần tranh quyền đọc camera |
-| Nhận biết | Detection, tracking và depth | Mỗi loại mô hình có đầu ra và tốc độ khác nhau |
-| Đánh giá nguy cơ | Đồng bộ, lấy độ gần, xác định hướng, duy trì trạng thái | Giữ quy tắc cảnh báo có thể kiểm tra độc lập với model |
-| Tương tác | OCR và VQA theo yêu cầu | Hạn chế tác vụ nặng chạy thường xuyên |
-| Đầu ra | Chọn thứ tự âm thanh và vẽ HUD | Tránh nhiều thành phần tự nói cùng lúc |
-| Điều phối | Quản lý worker, trạng thái, số đo hiệu năng và dừng ứng dụng | Có một nơi chịu trách nhiệm về vòng đời hệ thống |
+| Thu nhận | Mở nguồn ảnh, gắn thời gian, phát khung hình | Chỉ một thành phần được đọc camera |
+| Nhận thức | Phát hiện, theo vết, độ sâu | Mỗi mô hình có tốc độ và đầu ra khác nhau |
+| Đánh giá nguy cơ | Đồng bộ, hành lang, khoảng cách, hướng, trạng thái | Quy tắc cảnh báo kiểm thử được độc lập với mô hình |
+| Tương tác | OCR, VQA, giọng nói, tiền | Tác vụ nặng chỉ chạy khi cần |
+| Đầu ra | Thứ tự âm thanh, HUD | Không để nhiều thành phần nói cùng lúc |
+| Điều phối | Worker, chế độ, giám sát, tắt ứng dụng | Một nơi chịu trách nhiệm vòng đời hệ thống |
 
-Một lợi ích của cách chia này là có thể thay mô hình mà ít ảnh hưởng phần còn lại, miễn adapter mới vẫn trả đúng contract. Ví dụ, thay bộ ước lượng độ sâu không chỉ cần trả một ma trận: nó còn phải khai báo rõ chiều gần/xa, dữ liệu hợp lệ và thời điểm chụp.
+Nhờ cách chia này, có thể thay mô hình mà ít ảnh hưởng phần còn lại, miễn adapter mới trả đúng contract. Việc đổi YOLOv8n sang YOLOv8s, hay độ sâu tương đối sang metric, đều chỉ sửa adapter và cấu hình.
 
-### 5.3. Vì sao camera có hai bộ đệm riêng?
+### 5.3. Vì sao camera có hai bộ đệm drop-oldest?
 
-Detection và depth không xử lý nhanh như nhau. Nếu cùng lấy ảnh từ một hàng đợi, nhánh này có thể lấy mất ảnh mà nhánh kia cần. Vì vậy camera phát mỗi packet vào hai bộ đệm độc lập, mỗi bộ đệm có sức chứa 2 trong `SystemCoordinator`.
+Phát hiện và độ sâu không xử lý nhanh như nhau. Nếu cùng lấy ảnh từ một hàng đợi, nhánh này có thể lấy mất ảnh mà nhánh kia cần. Vì vậy camera đưa mỗi khung hình vào **hai bộ đệm độc lập**, mỗi bộ chứa tối đa 2 khung.
 
-Khi đầy, bộ đệm bỏ frame cũ nhất để nhận frame mới, gọi là **drop-oldest**. Chẳng hạn bộ đệm đang giữ frame 101 và 102, camera gửi frame 103 thì frame 101 bị loại. Đây là sự đánh đổi có chủ đích: ứng dụng ưu tiên quan sát gần hiện tại hơn việc xử lý đầy đủ mọi ảnh đã chụp.
+Khi đầy, bộ đệm bỏ khung cũ nhất để nhận khung mới (**drop-oldest**). Ví dụ bộ đệm đang giữ khung 101 và 102, camera gửi khung 103 thì khung 101 bị bỏ. Đây là đánh đổi có chủ đích: với cảnh báo va chạm, một ảnh cũ 1 giây có giá trị thấp hơn ảnh hiện tại, nên ứng dụng ưu tiên quan sát gần hiện tại hơn việc xử lý mọi ảnh đã chụp. Bộ đệm nhỏ giới hạn độ trễ do xếp hàng ở mức tối đa 2 khung.
 
-Worker hiện đọc theo thứ tự FIFO bằng `get()`, nghĩa là lấy phần tử cũ nhất còn trong bộ đệm. Vì thế không nên mô tả rằng worker luôn lấy đúng frame mới nhất. Bộ đệm nhỏ chỉ giúp hạn chế tồn đọng; không tự bảo đảm một giới hạn độ trễ toàn hệ thống.
+Camera thu ở 1280×720. Nhánh xử lý nhận vùng giữa đúng tỉ lệ 4:3, thu về 640×480 (với webcam MacBook, vùng này trùng với chế độ 640×480 gốc, nên hiệu chỉnh độ sâu không đổi). Khung đầy đủ được giữ riêng cho nhận diện tiền, vì chữ và hoa văn trên tờ tiền cần độ phân giải cao hơn.
 
-### 5.4. Contracts: thống nhất ý nghĩa trước khi trao đổi dữ liệu
+Với iPhone qua Continuity Camera, khoảng 45 giây lại có một lần đọc khung lỗi lẻ tẻ. Nếu đóng và mở lại camera ngay, ứng dụng mất hình 10–14 giây. Vì vậy một lần đọc lỗi được thử lại trên cùng kết nối trong 1 giây (`camera.read_fail_tolerance_sec`) trước khi mở lại camera. Camera thật bị mất **không bao giờ** bị thay bằng ảnh giả lập.
 
-Có thể hình dung contract như một mẫu phiếu chung. Camera gửi “ảnh nào, chụp lúc nào”; detector gửi “tìm thấy gì trong ảnh đó”; depth gửi “giá trị này mang ý nghĩa gần hay xa”. Nhờ mẫu chung, các mô-đun không phải đoán ý nghĩa của dữ liệu nhận được.
+### 5.4. Contracts: thống nhất ý nghĩa dữ liệu
 
-| Contract | Thông tin chính | Quan hệ sử dụng |
+Có thể hình dung contract như một mẫu phiếu chung giữa các mô-đun.
+
+| Contract | Thông tin chính | Ai tạo / ai dùng |
 |---|---|---|
-| `FramePacket` | Ảnh BGR, mã frame, thời điểm chụp, kích thước | Camera tạo; các nhánh nhận ảnh sử dụng |
-| `DetectionResult` | Bbox, nhãn, confidence, track ID và metadata | Detector/tracker tạo; fusion và HUD đọc |
-| `DepthMap` | Mảng depth, mask hợp lệ, quy ước gần/xa, thời gian | Depth tạo; ROI, synchronizer và HUD đọc |
-| `RiskAssessment` | Mức rủi ro, chất lượng dữ liệu, hướng, độ gần, hạn dùng | FSM tạo; aggregator, HUD và context VQA đọc |
-| `AudioTask` | Văn bản, âm báo, ưu tiên, hạn dùng, khả năng bị ngắt | Các dịch vụ tạo; audio coordinator thực thi |
-| `OCRRequest/Result`, `VQARequest/Result` | Nội dung yêu cầu, kết quả và thời gian xử lý | Coordinator trao đổi với dịch vụ on-demand |
+| `FramePacket` | Ảnh BGR, mã khung, thời điểm chụp | Camera tạo; các nhánh xử lý dùng |
+| `DetectionResult` | Bbox, nhãn, độ tin cậy, `track_id` | Detector/tracker tạo; fusion, HUD dùng |
+| `DepthMap` | Mảng độ sâu, mặt nạ hợp lệ, quy ước gần/xa, đơn vị | Depth tạo; ROI, synchronizer, HUD dùng |
+| `RiskAssessment` | Mức nguy cơ, chất lượng dữ liệu (tách riêng), hướng, độ gần, hạn dùng | FSM tạo; aggregator, HUD, VQA dùng |
+| `AudioTask` | Văn bản hoặc clip, ưu tiên, hạn dùng, có được ngắt không | Các dịch vụ tạo; AudioCoordinator thực thi |
+| `OCRRequest/Result`, `VQARequest/Result` | Yêu cầu và kết quả theo yêu cầu | Coordinator ↔ dịch vụ |
 
-Nhiều dataclass được khai báo `frozen=True` để hạn chế việc gán lại thuộc tính. Tuy nhiên, mảng NumPy bên trong vẫn có thể bị sửa tại chỗ. Camera dùng `copy()` khi đóng gói ảnh để giảm nguy cơ dùng lại vùng nhớ cũ; điều này không thay thế hoàn toàn kỷ luật quản lý dữ liệu chia sẻ.
+Các dataclass được khai báo `frozen=True` để không bị gán lại thuộc tính. Mức nguy cơ (`RiskLevel`) và chất lượng dữ liệu (`DataQuality`) được tách thành hai trường riêng, để "không có nguy cơ" và "không biết có nguy cơ hay không" không bao giờ bị lẫn với nhau.
 
 ## 6. Cấu trúc thư mục và vai trò từng tệp
 
 ### 6.1. Cách đọc repository
 
-Mã chạy chính nằm trong `src/`; cấu hình nằm trong `configs/`; công cụ chuẩn bị và đo đạc nằm trong `scripts/`; kiểm thử nằm trong `tests/`. Sự phân chia này giúp phân biệt mã dùng khi vận hành với mã chỉ phục vụ phát triển hoặc đánh giá.
+Mã chạy chính nằm trong `src/`; cấu hình trong `configs/`; công cụ chuẩn bị, đo đạc trong `scripts/`; đánh giá trên dữ liệu thật trong `evaluation/`; kiểm thử trong `tests/`. Người đọc lần đầu nên bắt đầu từ `app.py`, rồi `SystemCoordinator`, rồi lần theo từng nhánh camera, detection, depth và fusion.
 
-Nếu đọc dự án lần đầu, nên bắt đầu từ `app.py`, sau đó đến `SystemCoordinator`, rồi theo từng nhánh camera, detection, depth và fusion. Cách đọc này cho thấy các thành phần được kết nối ra sao trước khi đi vào thuật toán của từng phần.
-
-### 6.2. Các tệp ở cấp dự án và cấu hình
+### 6.2. Các tệp cấp dự án
 
 | Tệp hoặc thư mục | Vai trò |
 |---|---|
-| [`app.py`](app.py) | Điểm vào ứng dụng; đọc YAML và tham số dòng lệnh, tạo các đối tượng, kết nối chúng và chạy giao diện |
-| [`README.md`](README.md) | Hướng dẫn giới thiệu và sử dụng; một số số liệu cần đối chiếu lại với mã và kết quả chạy |
-| [`AGENTS.md`](AGENTS.md) | Quy tắc phát triển dự án, gồm bất biến kiến trúc và lệnh kiểm thử |
-| `PHAN_TICH_DU_AN.md` | Giải thích bài toán, lựa chọn kỹ thuật, triển khai và giới hạn |
-| [`requirements.txt`](requirements.txt) | Danh sách dependency Python chính; chưa khóa đầy đủ phiên bản môi trường |
-| [`configs/app_config.yaml`](configs/app_config.yaml) | Cấu hình ứng dụng, camera, runtime, âm thanh và HUD |
-| [`configs/model_config.yaml`](configs/model_config.yaml) | Tên, đường dẫn và tham số các mô hình; danh sách lớp detection |
-| [`configs/fusion_rules.yaml`](configs/fusion_rules.yaml) | Tham số phân vùng, đồng bộ, FSM và nhãn tiếng Việt |
-| [`models/manifest.json`](models/manifest.json) | Metadata mô hình do dự án khai báo; hiện cần đồng bộ với cấu hình mới |
-| `models/weights/` | Trọng số được lưu theo đường dẫn dự án, gồm YOLO và snapshot MLX khi đã chuẩn bị |
-| `assets/audio/` | Âm thanh báo sẵn sàng, thông báo và cảnh báo |
-| [`evaluation/results/eval_report.json`](evaluation/results/eval_report.json) | Báo cáo đo đạc lưu sẵn, dùng làm bằng chứng tham khảo |
-| [`.github/workflows/cicd.yml`](.github/workflows/cicd.yml) | Quy trình lint, test, smoke test, kiểm tra tài nguyên, đóng gói và release |
+| [`app.py`](app.py) | Điểm vào; đọc YAML và tham số dòng lệnh, tạo và kết nối các thành phần |
+| [`README.md`](README.md) | Giới thiệu, cài đặt, kết quả đánh giá tóm tắt |
+| [`HUONG_DAN_SU_DUNG.md`](HUONG_DAN_SU_DUNG.md) | Hướng dẫn cài đặt và vận hành chi tiết |
+| [`CLI.md`](CLI.md) | Tham số dòng lệnh của mọi script |
+| [`requirements.txt`](requirements.txt) | Thư viện Python (MLX-VLM cài riêng) |
+| [`configs/`](configs/) | `app_config.yaml` (camera, âm thanh, an toàn, HUD), `model_config.yaml` (mô hình), `fusion_rules.yaml` (hành lang, ngưỡng, cooldown) |
+| [`models/manifest.json`](models/manifest.json) | Nguồn, giấy phép và trạng thái từng mô hình |
+| `models/weights/` | Trọng số mô hình (không đưa lên Git, trừ `yolov8n.pt`) |
+| `assets/audio/` | Âm báo WAV; `tts_cache/` chứa clip cảnh báo dựng sẵn |
+| [`evaluation/`](evaluation/) | Script đánh giá và kết quả theo ngày |
+| [`docs/`](docs/) | Sơ đồ kiến trúc, phản hồi phản biện, bộ tài liệu thử nghiệm người dùng |
+| [`.github/workflows/cicd.yml`](.github/workflows/cicd.yml) | Lint, test, chạy thử pipeline, đóng gói |
 
-Không phải mọi model đều được nạp trực tiếp từ `models/weights/`. Depth và các model Transformers cũ được gọi bằng tên checkpoint rồi tìm trong cache local; EasyOCR cũng có cơ chế lưu model riêng. Vì vậy chỉ kiểm tra một thư mục weights là chưa đủ để kết luận máy đã sẵn sàng chạy offline.
-
-### 6.3. `src/contracts/`: định nghĩa dữ liệu dùng chung
+### 6.3. `src/contracts/`
 
 | Tệp | Vai trò |
 |---|---|
-| `frame_packet.py` | Định nghĩa gói ảnh, kích thước và cách tính tuổi frame |
-| `detection.py` | Định nghĩa bbox, một detection và tập kết quả; cung cấp thao tác tọa độ cơ bản |
-| `depth_map.py` | Định nghĩa kiểu biểu diễn depth, giá trị, mask và metadata |
-| `risk.py` | Định nghĩa hướng, mức rủi ro, chất lượng dữ liệu và assessment có hạn dùng |
-| `audio.py` | Định nghĩa mức ưu tiên, tác vụ âm thanh và kiểm tra hết hạn |
-| `request.py` | Định nghĩa đầu vào/đầu ra OCR và VQA |
-| `__init__.py` | Xuất lại các kiểu dữ liệu để các mô-đun khác import thuận tiện |
+| `frame_packet.py`, `detection.py`, `depth_map.py` | Gói ảnh, kết quả phát hiện, bản đồ độ sâu |
+| `risk.py` | Hướng, mức nguy cơ, chất lượng dữ liệu, assessment có hạn dùng |
+| `audio.py` | Mức ưu tiên và tác vụ âm thanh |
+| `request.py` | Yêu cầu và kết quả OCR/VQA |
+| `modes.py` | Danh sách chế độ theo yêu cầu (`OCR`, `VQA`, `MONEY`), dùng chung cho coordinator và HUD |
 
-Đặt các kiểu này riêng giúp detection không phải biết cách audio hoạt động và audio không phải hiểu cấu trúc model. Mỗi bên chỉ cần tôn trọng dữ liệu chung tại ranh giới giao tiếp.
-
-### 6.4. Camera, detection, tracking và depth
-
-Các đường dẫn trong bảng dưới đây tính từ `src/`.
-
-| Tệp | Vai trò |
-|---|---|
-| `camera/camera_manager.py` | Sở hữu nguồn camera/video/dummy, đọc frame, gắn ID và thời gian, lưu ảnh mới nhất, phân phối cho subscriber |
-| `camera/bounded_buffer.py` | Bộ đệm hữu hạn, hỗ trợ đọc có timeout và bỏ phần tử cũ khi đầy |
-| `camera/video_playback.py` | Thành phần hỗ trợ đọc video; cần phân biệt lớp hỗ trợ này với đường khởi tạo camera chính trong `app.py` |
-| `detection/yolo_detector.py` | Nạp YOLO, gọi suy luận và chuyển đầu ra về `DetectionResult` |
-| `detection/class_filter.py` | Lọc lớp nhận diện, xác định lớp cảnh báo và ánh xạ tên tiếng Việt |
-| `tracking/byte_tracker.py` | Gán và duy trì track ID bằng ghép cùng lớp theo độ chồng lấp bbox; tên file chưa phản ánh đúng mức triển khai ByteTrack |
-| `depth/depth_estimator.py` | Nạp Depth Anything, tiền xử lý, suy luận, nội suy và tạo `DepthMap` |
-| `depth/depth_representation.py` | Chuẩn hóa depth, xử lý quy ước số lớn hơn là gần hay xa |
-| `depth/roi_extractor.py` | Co bbox, kiểm tra mask và tính điểm độ gần đại diện cho từng vật thể |
-
-### 6.5. Fusion, âm thanh và tương tác theo yêu cầu
+### 6.4. Camera, phát hiện, theo vết, độ sâu
 
 | Tệp trong `src/` | Vai trò |
 |---|---|
-| `fusion/synchronizer.py` | Ghép detection với depth theo frame/thời gian; đánh dấu chất lượng cặp dữ liệu |
-| `fusion/spatial_zones.py` | Xác định vật thể thuộc trái, giữa hay phải |
-| `fusion/risk_fsm.py` | Tính mức nguy cơ và duy trì lịch sử theo track để giảm dao động |
-| `fusion/alert_aggregator.py` | Chọn cảnh báo cần ưu tiên và tạo `AudioTask` |
-| `audio/audio_coordinator.py` | Sở hữu hàng đợi âm thanh, xử lý ưu tiên, hết hạn, trùng lặp và ngắt lời |
-| `audio/tts_engine.py` | Thực thi `say`/`afplay`, quản lý và dừng tiến trình phát âm thanh |
-| `ocr/image_quality.py` | Kiểm tra kích thước, độ sáng và độ mờ trước nhận dạng |
-| `ocr/ocr_service.py` | Nạp EasyOCR theo yêu cầu, nhận dạng, lọc confidence và sắp xếp văn bản |
-| `vqa/safety.py` | Chặn những câu hỏi thuộc nhóm xác nhận an toàn bằng quy tắc từ khóa |
-| `vqa/backend.py` | Định nghĩa giao diện backend, nhánh BLIP/MarianMT, nhánh MLX-VLM và hàm chọn backend |
-| `vqa/formatting.py` | Ghép mô tả với context vật thể hoặc tạo câu dự phòng khi backend không có kết quả |
-| `vqa/vqa_service.py` | Điều phối guardrail, backend và formatter, trả về `VQAResult` |
+| `camera/camera_manager.py` | Sở hữu camera/video; thu ảnh, cắt vùng giữa, giữ khung đầy đủ, chịu lỗi đọc, kết nối lại |
+| `camera/bounded_buffer.py` | Bộ đệm hữu hạn drop-oldest |
+| `detection/yolo_detector.py` | Nạp YOLO, suy luận, chuyển sang `DetectionResult` |
+| `detection/class_filter.py` | Lọc lớp, xác định lớp cảnh báo, tên tiếng Việt |
+| `tracking/byte_tracker.py` | Gán `track_id` bằng ghép IoU cùng lớp |
+| `depth/depth_estimator.py` | Nạp Depth Anything, suy luận, tạo `DepthMap` (mét × `metric_scale`) |
+| `depth/roi_extractor.py` | Co bbox, lấy khoảng cách phần gần nhất của vật, quy đổi sang điểm 0–1 |
+| `depth/factory.py` | Tạo bộ ước lượng độ sâu và ROI từ cấu hình (dùng chung cho app và các script đánh giá) |
 
-### 6.6. Runtime và giao diện
+### 6.5. Hợp nhất và âm thanh
 
 | Tệp trong `src/` | Vai trò |
 |---|---|
-| `runtime/system_coordinator.py` | Kết nối toàn pipeline, quản lý worker, mode, yêu cầu on-demand, trạng thái mới nhất và shutdown |
-| `runtime/model_loading.py` | Chính sách offline, tham số nạp model và thông báo thiếu tài nguyên |
-| `runtime/metrics.py` | Thu thập thời gian xử lý, FPS và các thống kê phục vụ quan sát |
-| `runtime/watchdog.py` | Cung cấp cơ chế ghi nhịp hoạt động và kiểm tra sức khỏe worker; vòng giám sát thực chưa được nối đầy đủ |
-| `ui/app_runner.py` | Vòng lặp chương trình, xử lý phím bấm, thời lượng chạy và đóng cửa sổ |
-| `ui/hud_renderer.py` | Vẽ ảnh, bbox, depth, trạng thái nguy cơ và thông tin chẩn đoán trên HUD |
+| `fusion/synchronizer.py` | Ghép phát hiện với độ sâu, gắn chất lượng dữ liệu |
+| `fusion/walking_corridor.py` | Hành lang hình thang và tỉ lệ giao với bbox |
+| `fusion/spatial_zones.py` | Xác định trái / giữa / phải (chỉ để mô tả hướng) |
+| `fusion/generic_obstacle.py` | Phát hiện vùng gần chưa có tên trong hành lang ("vật cản") |
+| `fusion/risk_fsm.py` | Mức nguy cơ, phát hiện vật lao tới, cooldown theo vết |
+| `fusion/alert_aggregator.py` | Chọn cảnh báo ưu tiên nhất, khoảng nghỉ toàn cục, huỷ cảnh báo đã hết hiệu lực |
+| `audio/audio_coordinator.py` | Hàng đợi ưu tiên, chống lặp, hết hạn, ngắt lời, tiếng bíp |
+| `audio/tts_engine.py` | Dựng sẵn clip, luồng âm thanh luôn mở, phát chồng tiếng bíp, gọi `say` |
 
-HUD đọc trạng thái hiện có để hiển thị, không phải nơi ra quyết định nguy cơ. Tách như vậy giúp việc thay đổi giao diện ít ảnh hưởng quy tắc cảnh báo.
+### 6.6. Tác vụ theo yêu cầu
 
-### 6.7. Các script phục vụ phát triển
-
-| Tệp trong `scripts/` | Vai trò |
+| Tệp trong `src/` | Vai trò |
 |---|---|
-| `download_models.py` | Chuẩn bị model khi có mạng và tạo tài nguyên âm thanh; có tùy chọn chuẩn bị snapshot MLX-VLM |
-| `inspect_environment.py` | Kiểm tra hệ điều hành, thư viện, model, TTS và camera |
-| `benchmark_hardware.py` | Đo thử các thành phần như YOLO, depth và TTS trên thiết bị |
-| `benchmark_vqa_backends.py` | Chạy tập ảnh/câu hỏi để so sánh backend VQA, ghi thời gian và hỗ trợ chấm chất lượng thủ công |
-| `evaluate_video.py` | Chạy đánh giá với nguồn video hoặc dummy và lưu thống kê |
-| `run_vqa_camera.py` | Chạy thử VQA với camera như công cụ riêng; không đại diện cho toàn pipeline cảnh báo |
-| `render_hud_demo.py` | Tạo dữ liệu minh họa để kiểm tra cách hiển thị HUD |
+| `ocr/ocr_service.py` | Điều phối OCR: kiểm tra chất lượng ảnh, gọi Vision hoặc EasyOCR, gom dòng |
+| `ocr/vision_worker.py`, `ocr/vision_engine.py` | Tiến trình phụ Apple Vision và client có giới hạn thời gian |
+| `ocr/image_quality.py` | Kiểm tra kích thước, độ sáng, độ mờ |
+| `speech/recorder.py`, `speech/endpointing.py` | Thu micro, phát hiện tiếng nói và im lặng |
+| `speech/transcriber.py` | PhoWhisper-small |
+| `vqa/question.py` | Chuẩn hóa câu hỏi nói, nhận biết câu hỏi mô tả cảnh và yêu cầu đọc chữ |
+| `vqa/safety.py` | Guardrail câu hỏi (4 lớp) và câu trả lời |
+| `vqa/backend.py` | Backend MLX-VLM, legacy, kiểm tra đầu ra |
+| `vqa/formatting.py`, `vqa/vqa_service.py` | Ghép câu trả lời, câu dự phòng, điều phối |
+| `currency/banknote_detector.py` | YOLO11s phát hiện tờ tiền |
+| `currency/currency_service.py` | Gộp nhiều khung, đọc mệnh giá và tổng bằng chữ |
 
-### 6.8. Các tệp kiểm thử
+### 6.7. Runtime và giao diện
 
-| Tệp trong `tests/` | Phạm vi chính |
+| Tệp trong `src/` | Vai trò |
 |---|---|
-| `test_bounded_buffer.py` | Bộ đệm, drop-oldest và timeout |
-| `test_contracts.py` | Các kiểu dữ liệu và thao tác của contract |
-| `test_detection_tracking.py` | Lọc lớp và theo dõi đối tượng cơ bản |
-| `test_depth_roi.py` | Quy ước depth, chuẩn hóa và trích xuất vùng quan tâm |
-| `test_fusion.py` | Đồng bộ, phân vùng và quy tắc nguy cơ |
-| `test_audio_priority.py` | Thứ tự ưu tiên, ngắt lời và hết hạn tác vụ |
-| `test_ocr_vqa.py` | Dịch vụ OCR/VQA và các hành vi dự phòng |
-| `test_mlx_vlm.py` | Adapter MLX-VLM, giới hạn đầu ra và xử lý gọi đồng thời, chủ yếu bằng mô phỏng |
-| `test_offline_model_loading.py` | Nạp model theo chính sách offline |
-| `test_hud_renderer.py` | Kết quả hiển thị và bảo toàn dữ liệu đầu vào |
-| `test_end_to_end.py` | Ghép pipeline, điều phối on-demand, hủy yêu cầu và shutdown |
-| `test_vqa_camera_cli.py` | Công cụ thử VQA bằng camera và tham số dòng lệnh |
-| `test_benchmark_vqa_backends.py` | Công cụ benchmark VQA và kiểm tra dữ liệu đánh giá |
+| `runtime/system_coordinator.py` | Kết nối pipeline, worker, chế độ, tác vụ theo yêu cầu, giám sát, tắt ứng dụng |
+| `runtime/model_loading.py` | Chính sách offline, đường dẫn mô hình |
+| `runtime/watchdog.py`, `runtime/metrics.py` | Nhịp hoạt động của worker, thời gian xử lý, FPS |
+| `ui/app_runner.py` | Vòng lặp cửa sổ và phím bấm |
+| `ui/hud_renderer.py` | Vẽ HUD: bbox, hành lang, bản đồ độ sâu, trạng thái |
+
+### 6.8. Script và kiểm thử
+
+Các script chuẩn bị (`download_models.py`, `inspect_environment.py`, `calibrate_depth.py`), đo đạc (`evaluate_video.py`, `do_tre_dau_cuoi_that.py`, `do_nang_luong.py`…) và đánh giá (`evaluation/benchmarks/`) được liệt kê đầy đủ trong [CLI.md](CLI.md). Thư mục `tests/` có 43 tệp test, bao phủ contracts, bộ đệm, tracking, ROI, đồng bộ và dữ liệu cũ, hành lang, vật cản chung, vật lao tới, cảnh báo theo chế độ, tiếng bíp và tự trở về, hàng đợi âm thanh, OCR (kể cả Vision treo), guardrail và chuẩn hóa câu hỏi VQA, micro và PhoWhisper, nhận diện tiền, HUD, các CLI và script đánh giá.
 
 ## 7. Luồng quan sát và cảnh báo: từ ảnh camera đến lời nói
 
 ### 7.1. Bước 1 — Thu nhận và đánh dấu ảnh
 
-`CameraManager` là chủ sở hữu duy nhất của camera trong ứng dụng chính. Nguồn có thể là webcam, video có sẵn hoặc ảnh dummy phục vụ thử nghiệm. Mỗi frame được đóng thành `FramePacket`, mang số thứ tự tăng dần và timestamp lấy từ `time.monotonic()`.
+`CameraManager` là thành phần duy nhất đọc camera. Mỗi khung được đóng thành `FramePacket` với số thứ tự tăng dần và thời điểm lấy từ `time.monotonic()`. Nhờ thời điểm chụp, dù suy luận mất thời gian, các bước sau vẫn biết mình đang đánh giá cảnh mới hay cũ.
 
-Timestamp biểu thị thời điểm ảnh được thu nhận. Nhờ đó, dù suy luận mất thời gian, các thành phần phía sau vẫn biết mình đang đánh giá cảnh mới hay cảnh đã cũ. Camera gửi packet vào hai buffer và giữ ảnh mới nhất để HUD, OCR, VQA có thể truy cập.
+### 7.2. Bước 2 — Phát hiện và theo vết
 
-### 7.2. Bước 2 — Nhận diện và gán mã theo dõi
+Luồng detection lấy khung, chạy YOLOv8s rồi lọc theo `enabled_classes`. Tracker so mỗi vật với các vật đã thấy ở khung trước: nếu hai bbox cùng lớp có **IoU** (diện tích giao chia diện tích hợp) từ 0,3 trở lên, chúng được xem là cùng một vật và giữ `track_id`. FSM dùng ID này để nhớ lịch sử nguy cơ, chiều cao bbox và lần cảnh báo gần nhất.
 
-Worker detection lấy frame, gọi YOLO rồi lọc theo `enabled_classes`. Mỗi vật thể được biểu diễn bằng nhãn, bbox và confidence. Sau đó tracker so sánh với các vật thể đã thấy ở lần trước để duy trì `track_id`.
-
-Tracker hiện dùng **IoU**, tức tỷ lệ diện tích giao nhau trên diện tích hợp của hai bbox. Nếu hai hộp cùng lớp chồng lên nhau đủ nhiều, chương trình có cơ sở đơn giản để xem chúng là cùng một vật. Ngưỡng được truyền từ `app.py` là 0,3; bộ đếm mất dấu dùng mặc định tối đa 5 trước khi loại track.
-
-Ví dụ, nếu chiếc ghế chỉ dịch sang phải một ít giữa hai ảnh, bbox cũ và mới vẫn chồng nhau đáng kể và có thể giữ cùng ID. FSM sau đó dùng ID này để nhớ nguy cơ trước đó và thời điểm đã phát cảnh báo.
-
-Mặc dù lớp mang tên `ByteTrackerAdapter`, triển khai hiện tại là ghép tham lam theo class và IoU. Mã chưa có bộ dự đoán chuyển động, Kalman filter hoặc các giai đoạn ghép đặc trưng của ByteTrack đầy đủ. Cách đơn giản này nhẹ và dễ theo dõi, nhưng dễ đổi ID khi vật bị che, chuyển động nhanh hoặc hai vật cùng lớp đi qua nhau.
+Dù lớp mang tên `ByteTrackerAdapter`, triển khai hiện tại là ghép tham lam theo lớp và IoU, chưa có bộ lọc Kalman hay các giai đoạn ghép của ByteTrack đầy đủ. Cách đơn giản này nhẹ, nhưng có thể đổi ID khi vật bị che hoặc hai vật cùng lớp đi qua nhau.
 
 ### 7.3. Bước 3 — Ước lượng độ sâu trên nhánh riêng
 
-Trong khi detection hoạt động, worker depth lấy ảnh từ buffer của nó. Adapter chuyển BGR sang RGB, chạy bộ xử lý đầu vào và Depth Anything, rồi nội suy đầu ra về kích thước ảnh gốc.
+Song song, luồng depth lấy ảnh từ bộ đệm riêng, chuyển BGR sang RGB, chạy Depth Anything và nội suy về kích thước ảnh gốc. `DepthMap` gồm ma trận khoảng cách (mét, đã nhân `metric_scale`), mặt nạ hợp lệ và quy ước gần/xa. Ghi rõ quy ước giúp không thành phần nào vô tình đảo ngược "gần" và "xa".
 
-`DepthMap` trả về gồm ma trận giá trị và `valid_mask`. Mask cho biết pixel nào có thể dùng, ví dụ loại những giá trị không hữu hạn. Cờ `near_is_larger=True` ghi rõ rằng giá trị lớn hơn được diễn giải là gần hơn. Nếu không lưu quy ước này, một consumer có thể vô tình đảo ngược gần và xa.
+### 7.4. Bước 4 — Đồng bộ và đánh giá độ mới
 
-Hai nhánh có thể đã xử lý những frame khác nhau do tốc độ và việc bỏ frame. Vì vậy không thể ghép kết quả chỉ vì chúng vừa hoàn thành gần nhau; cần kiểm tra ID và thời điểm chụp.
+Hai nhánh có thể đã xử lý những khung khác nhau. `Synchronizer` lưu độ sâu của 20 khung gần nhất; khi có kết quả phát hiện, nó ưu tiên độ sâu cùng mã khung, nếu chưa có thì dùng độ sâu mới nhất rồi kiểm tra thời gian.
 
-### 7.4. Bước 4 — Đồng bộ kết quả và đánh giá độ mới
-
-`Synchronizer` lưu depth mới nhất và lịch sử tối đa 20 frame ID. Khi có detection, nó ưu tiên depth cùng ID. Nếu chưa có bản khớp, nó dùng depth mới nhất đã nhận để tránh phải chờ vô hạn. Đây là phép ghép gần đúng theo thời gian, không có bước bù chuyển động giữa hai ảnh.
-
-Giả sử detection của frame 120 hoàn thành trước depth của frame 120. Nếu depth mới nhất là frame 118, hệ thống có thể ghép chúng rồi đánh dấu chất lượng dựa trên tuổi và độ lệch. Quy tắc không đợi nhánh chậm giúp duy trì hoạt động, nhưng có thể lấy độ sâu tại vị trí mà vật thể đã di chuyển khỏi đó.
-
-| Trạng thái | Ý nghĩa trong mã |
+| Trạng thái | Ý nghĩa |
 |---|---|
-| `VALID` | Cả hai nguồn nằm trong giới hạn tuổi và lệch thời gian không quá `max_pair_skew_ms` |
-| `DEGRADED` | Detection và depth lệch thời gian vượt quá `max_pair_skew_ms` |
-| `STALE` | Detection, depth hoặc nguồn kết hợp vượt ngưỡng tuổi tối đa (`max_detection_age_ms`, `max_depth_age_ms`, `max_alert_age_ms`) |
-| `UNAVAILABLE` | Chưa có depth map nào để ghép cặp |
+| `VALID` | Phát hiện ≤ 1.000 ms tuổi, độ sâu ≤ 1.200 ms, lệch nhau ≤ 600 ms, nguồn cảnh báo ≤ 1.500 ms |
+| `DEGRADED` | Hai nguồn lệch thời gian quá 600 ms |
+| `STALE` | Một nguồn quá tuổi tối đa |
+| `UNAVAILABLE` | Chưa có bản đồ độ sâu nào |
 
-`VALID` ở đây xác nhận điều kiện thời gian đồng bộ, không xác nhận model dự đoán đúng. Chất lượng dữ liệu được giữ riêng với `RiskLevel`: chỉ khi cặp dữ liệu đạt `VALID` thì FSM mới trích ROI và tính nguy cơ va chạm. Nếu chất lượng là `DEGRADED`, `STALE` hoặc `UNAVAILABLE`, hệ thống lập tức trả `UNDETERMINED`, mô tả "chưa rõ", và reset bộ đếm xác nhận, ngăn chặn việc phát cảnh báo va chạm từ dữ liệu cũ hoặc không đồng bộ.
+Chỉ dữ liệu `VALID` mới được dùng để tính nguy cơ. Các trạng thái còn lại cho kết quả `UNDETERMINED` ("chưa xác định") và đặt lại bộ đếm xác nhận. Đây là chỗ hiện thực nguyên tắc "dữ liệu cũ không bao giờ được hiểu là an toàn".
 
-### 7.5. Bước 5 — Lấy độ gần đại diện cho từng vật thể
+### 7.5. Bước 5 — Vật có nằm trên đường đi không?
 
-Một bbox có thể chứa cả vật thể và nền. `ROIExtractor` vì vậy lùi vào 15% chiều rộng ở mỗi cạnh trái/phải và 15% chiều cao ở mỗi cạnh trên/dưới. Phần ở giữa có khả năng đại diện cho vật thể tốt hơn viền hộp, dù cách này vẫn có thể bỏ mất chi tiết nhỏ hoặc vật có hình dạng mảnh.
+Vật ở mép ảnh thường không cản đường. **Hành lang đi lại** là một hình thang ở giữa ảnh: đỉnh ở 35% chiều cao, rộng 20% chiều ngang; đáy rộng 60% chiều ngang. Hình thang hẹp dần lên phía trên vì các vật xa hiện ở gần đường chân trời của ảnh. Một vật chỉ được xét cảnh báo khi phần giao giữa bbox và hành lang đạt ít nhất 10% diện tích nhỏ hơn trong hai hình. Vật ngoài hành lang nhận mức `NO_ALERT` ("không cảnh báo"). Camera cần hướng theo hướng đi để hành lang có ý nghĩa.
 
-Sau khi giới hạn ROI trong ảnh, chương trình yêu cầu tối thiểu 15 pixel hợp lệ và tỷ lệ hợp lệ ít nhất 25%. Nếu không đủ, kết quả là “chưa rõ”. Khi đủ dữ liệu, toàn bản đồ depth được chuẩn hóa về khoảng 0 đến 1, rồi lấy phân vị 80 của các pixel hợp lệ trong ROI.
+Hướng trái / giữa / phải (35% / 30% / 35% bề ngang) **chỉ dùng để mô tả** trong câu cảnh báo, không quyết định có cảnh báo hay không.
 
-Có thể hiểu phân vị 80 là một giá trị nghiêng về nhóm pixel gần hơn, nhưng ít phụ thuộc vào một pixel cực đại duy nhất. So với trung bình, cách này giúp phần gần của vật thể có ảnh hưởng rõ hơn. Nếu các giá trị depth hợp lệ gần như bằng nhau, helper hiện gán 0,5; đó là quy ước số học, không phải bằng chứng rằng toàn cảnh nằm ở một khoảng cách vừa phải.
+### 7.6. Bước 6 — Khoảng cách đại diện cho từng vật
 
-Độ gần tương đối sau đó được phân nhóm thành các mô tả định tính tương đối: "độ gần tương đối cao" (score >= 0.75), "độ gần tương đối trung bình" (score >= 0.50), "độ gần tương đối thấp" (score >= 0.30) và "ở xa". Hệ thống đã xóa bỏ hoàn toàn công thức chuyển đổi sang mét cũng như các chuỗi mét giả định (`~Xm`, `> 3m`) vì Depth Anything V2 là mô hình relative depth chưa qua hiệu chuẩn khoảng cách vật lý thực tế.
+Một bbox chứa cả vật lẫn nền phía sau. `ROIExtractor` co mỗi cạnh vào 15% để giảm nền, rồi yêu cầu ít nhất 15 pixel hợp lệ và tỉ lệ hợp lệ ít nhất 25%. Khi đủ dữ liệu, khoảng cách của vật là **phân vị 20 của khoảng cách** trong vùng đã co, tức là phần gần nhất của vật nhưng không phụ thuộc một pixel nhiễu duy nhất. Khoảng cách này không phụ thuộc phần còn lại của khung hình.
 
-Cần lưu ý giới hạn: việc xử lý dữ liệu cũ (stale) và loại bỏ số mét giả giúp cảnh báo trung thực với năng lực mô hình, nhưng không đồng nghĩa với việc chứng minh các ngưỡng của FSM hoàn hảo về mặt vật lý, cũng như không bảo đảm phát hiện mọi chướng ngại vật hay đảm bảo an toàn tuyệt đối khi di chuyển.
+Khoảng cách được quy đổi sang điểm 0–1 theo các mốc: 1,5 m ứng với 0,75 (ngưỡng HIGH), 2,5 m ứng với 0,45 (MEDIUM), 3,5 m ứng với 0,25 (LOW). Giữ thang điểm này giúp FSM, bộ gom cảnh báo và HUD không cần biết đơn vị gốc, và vẫn tương thích với cấu hình độ sâu tương đối cũ. HUD và lời nói chỉ dùng mô tả định tính: "ở rất gần", "ở gần", "cách vài bước", "ở xa".
 
-### 7.6. Bước 6 — Xác định hướng và mức nguy cơ tức thời
+### 7.7. Bước 7 — Xác định mức nguy cơ
 
-Khung hình được chia thành vùng trái 35%, giữa 30% và phải 35%. `SpatialZones` xét tâm bbox, đồng thời xem vật thể có phủ hơn 40% vùng giữa không. Quy tắc bổ sung này giúp một vật rộng nằm lệch tâm nhưng vẫn chắn phía trước được xếp về giữa.
+Với vật thuộc nhóm cảnh báo, nằm trong hành lang và có dữ liệu hợp lệ:
 
-FSM sau đó xét lớp vật thể, hướng và điểm độ gần. Những ngưỡng sau là giá trị đang viết trong mã, chưa lấy từ bảng ngưỡng YAML:
-
-| Điều kiện độ gần | Ở giữa | Ở hai bên |
+| Khoảng cách phần gần nhất | Mức | Âm thanh |
 |---|---|---|
-| Từ 0,75 trở lên | `HIGH` | `HIGH` |
-| Từ 0,55 đến dưới 0,75 | `HIGH` | `MEDIUM` |
-| Từ 0,35 đến dưới 0,55 | `MEDIUM` | `LOW` |
-| Từ 0,20 đến dưới 0,35 | `LOW` | `LOW` |
-| Dưới 0,20 nhưng lớn hơn 0 | `NO_ALERT` | `NO_ALERT` |
+| ≤ 1,5 m | `HIGH` | Có (câu nói hoặc tiếng bíp) |
+| ≤ 2,5 m | `MEDIUM` | Không, chỉ hiển thị |
+| ≤ 3,5 m | `LOW` | Không, chỉ hiển thị |
+| Xa hơn | `NO_ALERT` | Không |
 
-Trước bảng này, nếu không có dữ liệu depth hoặc điểm độ gần bằng 0, kết quả là `UNDETERMINED`. Nếu có dữ liệu nhưng lớp không thuộc nhóm cảnh báo thì kết quả là `NO_ALERT`. Các tên trạng thái mô tả quyết định của thuật toán, không phải chứng nhận cảnh quan sát đã an toàn.
+Ba quy tắc bổ sung:
 
-### 7.7. Bước 7 — Dùng lịch sử để giảm cảnh báo dao động
-
-**FSM**, hay máy trạng thái hữu hạn, giúp quyết định dựa cả vào hiện tại lẫn trạng thái trước đó. **Hysteresis** có thể hiểu là đặt điều kiện chuyển trạng thái khác nhau để tránh mức cảnh báo nhảy lên xuống liên tục khi đầu vào dao động quanh ngưỡng.
-
-Trong triển khai này, vật rất gần ở giữa có thể lên HIGH ngay. Với trường hợp HIGH khác, bộ đếm xác nhận tham gia quyết định. Khi đang HIGH hoặc MEDIUM mà mức ứng viên xuống LOW/NO_ALERT, cần 3 mẫu depth mới liên tiếp theo cấu hình hiện tại mới hạ xuống. Cùng một `depth_frame_id` không được đếm nhiều lần như nhiều quan sát độc lập.
-
-Cần diễn đạt chính xác rằng không phải mọi lần hạ mức đều chờ 3 mẫu: ứng viên MEDIUM hiện được trả về trực tiếp, kể cả khi trạng thái trước đó là HIGH. Quy tắc trì hoãn chủ yếu áp dụng khi xuống LOW hoặc NO_ALERT.
+- **Vật đang lao tới.** Vật MEDIUM có bbox cao lên nhanh được ước lượng thời gian đến va chạm từ tốc độ lớn lên của bbox. Nếu thời gian này dưới 1,5 giây, vật được nâng lên HIGH. Cách tính chỉ dùng tỉ lệ kích thước, nên không phụ thuộc `metric_scale`, và bù cho trường hợp mô hình ước lượng mét xa hơn thực tế. Với người đi 1,2 m/s, vật được cảnh báo từ khoảng 1,8 m.
+- **Vật cản không có tên.** Tường, cạnh tủ, quầy… không thuộc lớp COCO nên YOLO không thấy. `generic_obstacle.py` xét phần hành lang không có bbox nào (bỏ 25% dải đáy ảnh vì đó là sàn sát chân); nếu ít nhất 15% vùng này gần hơn 1 m, hệ thống tạo cảnh báo HIGH "vật cản".
+- **Hạ mức ngay.** Khi vật rời hành lang hoặc lùi xa, FSM hạ mức ngay, không giữ cảnh báo cũ. Mức HIGH được kích hoạt ngay ở lần quan sát đầu tiên (`confirmations_to_escalate: 1`), vì với cảnh báo va chạm, bỏ lỡ một lần quan trọng hơn cảnh báo thừa một lần.
 
 ### 7.8. Bước 8 — Chọn cảnh báo và phát âm thanh
 
-`AlertAggregator` không đọc tất cả vật thể cùng lúc. Nó ưu tiên HIGH ở giữa, HIGH ở hai bên, MEDIUM ở giữa, rồi MEDIUM ở hai bên. Trong cùng hạng, vật có điểm độ gần lớn hơn được ưu tiên. Cách chọn này hướng tới cung cấp một thông tin cần chú ý nhất tại mỗi lượt.
+`AlertAggregator` chỉ xét các vật HIGH trên dữ liệu `VALID` còn mới. Trong số đó, vật ở giữa được ưu tiên hơn vật ở hai bên, rồi đến vật gần hơn. Mỗi lần chỉ đọc **một** cảnh báo, ví dụ "ghế phía trước": chỉ tên và hướng, vì câu càng ngắn người dùng càng phản ứng nhanh.
 
-Cooldown theo track, hiện cấu hình 2,5 giây, giảm việc lặp lại cùng một cảnh báo quá thường xuyên. Tuy nhiên, cơ chế cho phép tăng lên HIGH vượt qua cooldown có dấu hiệu không đạt ý định: FSM đã cập nhật trạng thái thành HIGH trước khi hàm kiểm tra override xét trạng thái cũ. Vì vậy chưa thể khẳng định mọi lần tăng nguy cơ đều phát ngay.
+Hai lớp chống lặp: mỗi vật không được cảnh báo lại trong 4 giây (trừ khi tăng mức), và hai cảnh báo bất kỳ cách nhau ít nhất 3,5 giây. Khi dữ liệu hợp lệ liên tục trong 0,4 giây cho thấy vật không còn ở mức HIGH (người dùng đã đi qua), câu cảnh báo đang đọc được dừng lại và khoảng nghỉ toàn cục được giải phóng, để cảnh báo về vật mới không bị chặn. Dữ liệu không hợp lệ không bao giờ làm dừng cảnh báo.
 
-Cuối cùng, cảnh báo được chuyển thành `AudioTask`. Audio coordinator quyết định có ngắt lời đang nói không, kiểm tra hạn dùng rồi gọi bộ phát âm thanh. HUD đồng thời đọc snapshot để hiển thị kết quả; snapshot có thể chứa các nguồn có thời điểm khác nhau, không phải một ảnh chụp nguyên tử của toàn bộ pipeline AI.
+**Độ trễ đo trên phần cứng thật:** từ lúc ảnh người hiện trước camera iPhone đến lúc nghe tiếng chuông cảnh báo là **404 ms** (trung vị, khoảng tin cậy 95% [364; 422] ms, 30 lượt, đo bằng micro). Ở tốc độ đi bộ 1,0–1,4 m/s, người dùng đi thêm 0,40–0,57 m trong khoảng thời gian này.
 
-## 8. Luồng OCR, VQA và điều phối âm thanh
+### 7.9. Giám sát sức khoẻ
 
-### 8.1. OCR: từ yêu cầu đọc chữ đến văn bản được đọc ra
+Một hệ thống cảnh báo im lặng vì lỗi rất nguy hiểm, vì người dùng sẽ hiểu là đường thông. Luồng giám sát chạy mỗi 0,5 giây (sau 5 giây khởi động). Khi camera không cho khung mới quá 2 giây, hoặc độ sâu/phát hiện không cho dữ liệu `VALID` quá 3 giây, ứng dụng nói "… cảnh báo vật cản đang tạm ngừng", nhắc lại mỗi 10 giây và báo khi hoạt động trở lại. Trong kịch bản thử, rút webcam được báo sau 0,6 giây và độ sâu treo được báo sau 3,2 giây.
 
-Khi người dùng nhấn `SPACE`, coordinator kiểm tra xem còn worker on-demand nào hoạt động không. Nếu đang bận, yêu cầu mới không được chạy chồng lên. Nếu nhận yêu cầu, chương trình ngắt âm thanh cũ, lấy frame mới nhất và bắt đầu xử lý OCR.
+## 8. Luồng tác vụ theo yêu cầu và điều phối âm thanh
 
-Các bước tiếp theo là:
+### 8.1. Đọc chữ (phím `SPACE`)
 
-1. **Kiểm tra chất lượng ảnh.** Ảnh quá nhỏ, tối, lóa hoặc mờ bị từ chối sớm. Độ mờ được ước lượng bằng phương sai Laplacian: ảnh thiếu cạnh rõ thường có giá trị thấp. Đây là phép kiểm tra sơ bộ, không bảo đảm mọi chữ trong ảnh đều đọc được.
-2. **Nạp Reader nếu cần.** EasyOCR chỉ được khởi tạo ở lần dùng đầu tiên phù hợp. Trong chế độ offline, `download_enabled=False` ngăn tự tải trọng số.
-3. **Nhận dạng các vùng chữ.** Reader trả vị trí, nội dung và confidence.
-4. **Lọc và sắp xếp.** Ngưỡng service hiện dùng là 0,35. Các vùng còn lại được xếp theo dải tọa độ Y rộng 20 pixel, rồi từ trái sang phải. Đây là cách sắp xếp đơn giản; tài liệu nhiều cột hoặc bố cục phức tạp có thể bị đọc sai thứ tự.
-5. **Trả và đọc kết quả.** Văn bản được tạo thành tác vụ ưu tiên `ON_DEMAND`. Nếu không có vùng chữ đạt điều kiện, dịch vụ thông báo không phát hiện chữ thay vì tự bổ sung nội dung.
+Coordinator kiểm tra không có tác vụ nào đang chạy, chuyển sang chế độ đọc chữ và lấy khung hình mới nhất (tuổi không quá 1 giây). Các bước:
 
-Trong suốt quá trình này, detection và depth tiếp tục xử lý. Cảnh báo HIGH vẫn có thể được đưa vào hàng đợi ưu tiên để ngắt nội dung đang đọc.
+1. **Kiểm tra chất lượng ảnh.** Chỉ ảnh quá nhỏ bị từ chối ngay. Ảnh nghi mờ (phương sai Laplacian thấp), tối hoặc loá vẫn được đọc thử với ngưỡng tin cậy chặt hơn; hướng dẫn chụp lại chỉ được đọc khi không ra chữ nào. Phiên bản đầu từ chối thẳng ảnh mờ, khiến nhiều ảnh vẫn đọc được bị bỏ.
+2. **Nhận dạng** bằng Apple Vision trong tiến trình phụ (giới hạn 3 giây), dự phòng EasyOCR.
+3. **Gom dòng và sắp xếp** theo đường chân chữ, từ trên xuống, trái sang phải.
+4. **Đọc kết quả** qua hàng đợi âm thanh với ưu tiên `ON_DEMAND`.
 
-### 8.2. VQA: từ câu hỏi đến câu trả lời có giới hạn
+Toàn bộ tác vụ có giới hạn 30 giây. Phím `C`/`S` gọi `OCRService.cancel()` nên luồng OCR kết thúc trong khoảng 50 ms, kể cả khi Vision đang treo.
 
-Phím `Q` của ứng dụng chính gọi yêu cầu mô tả cảnh mặc định. Dịch vụ VQA nhận được câu hỏi qua API nội bộ; giao diện hiện tại chưa cung cấp một luồng hội thoại giọng nói tự do đầy đủ.
+### 8.2. Hỏi đáp bằng giọng nói (phím `Q`)
 
-Sau khi lấy ảnh, coordinator chụp lại context từ các assessment mới nhất: tên vật thể, hướng, mô tả độ gần và mức nguy cơ. Context này có thể khác thời điểm với ảnh vừa lấy. Trong triển khai hiện tại, backend nhận ảnh và câu hỏi; context được dùng ở bước formatter, không phải một cơ chế kiểm chứng từng chi tiết do mô hình sinh ra.
+**Thu câu hỏi.** Ứng dụng phát tiếng bíp rồi mở micro. Bộ phát hiện tiếng nói (`SilenceEndpointer`) đo tiếng ồn nền trong 0,3 giây đầu (trung vị năng lượng RMS), đặt ngưỡng bằng `min(max(0,01; 3 × nền); 0,06)`, và chỉ tính là tiếng nói khi có 3 khối âm thanh to liên tiếp (bỏ qua tiếng click). Ngưỡng tự thích nghi này là cần thiết: trên micro MacBook trong phòng yên tĩnh, nền đã khoảng 0,014, nên ngưỡng cố định 0,01 cũ khiến mọi lần thu đều kéo đủ 8 giây. Ứng dụng dừng thu khi im lặng 1,2 giây sau khi đã nói, khi đủ 8 giây, hoặc khi không có tiếng nói trong 5 giây; người dùng cũng có thể bấm `Q` lần nữa. Âm thanh được cắt đến hết tiếng nói + 0,3 giây.
 
-**Trước khi gọi model**, `SafetyGuardrail` kiểm tra từ khóa của câu hỏi. Các cách hỏi chứa nhóm từ như “an toàn”, “đi thẳng” hoặc “qua đường” có thể nhận câu từ chối cố định. Việc chặn trước backend còn tránh nạp VLM cho một yêu cầu nằm ngoài phạm vi cho phép.
+**Nhận dạng.** Không phát hiện tiếng nói thì ứng dụng nói "Không nghe rõ câu hỏi…" và **không gọi PhoWhisper** (vì mô hình bịa câu trên đoạn im lặng). Kết quả dài quá 150 ký tự cũng bị coi là ảo giác. Ảnh và kết quả phát hiện đi kèm được chụp **lúc ngừng thu**, tức lúc người dùng hỏi xong. Ứng dụng đọc lại "Bạn hỏi: …" để người dùng kiểm tra. Nếu micro lỗi, chưa được cấp quyền (macOS trả về đoạn ghi toàn số 0) hoặc thiếu mô hình, ứng dụng hỏi câu mặc định "Phía trước có gì?".
 
-Nếu câu hỏi được chấp nhận, backend MLX-VLM thực hiện lần lượt:
+**Chuẩn hóa câu hỏi.** Câu PhoWhisper chép ra thường viết thường, không có dấu "?" và có từ đệm ("ờ cho tôi hỏi… vậy"). Khi thử với câu hỏi nói thật (12/2026), em phát hiện điều này làm Qwen trả lời "Không xác định" ở 9/14 ảnh, so với 2/14 khi cùng câu hỏi được viết chuẩn. `src/vqa/question.py` bỏ từ đệm ở đầu và cuối câu, viết hoa chữ đầu và thêm "?" trước khi gửi cho mô hình. Guardrail vẫn kiểm tra câu gốc.
 
-1. Kiểm tra đường dẫn local, `config.json` và trọng số `.safetensors` trước khi import/nạp MLX-VLM.
-2. Nạp model một lần và dùng khóa để không có hai lần load hoặc generation chạy chồng lên nhau trong backend.
-3. Chuyển ảnh sang RGB, giữ tỷ lệ và toàn khung hình, thu nhỏ cạnh dài tối đa 512 pixel.
-4. Tạo prompt từ chỉ dẫn và câu hỏi, sinh tối đa 64 token với temperature bằng 0.
-5. Kiểm tra đầu ra: loại kết quả rỗng, có dấu hiệu bị cắt, thiếu dấu kết câu, không đúng một câu hoặc quá 25 đơn vị phân tách bằng khoảng trắng.
+**Guardrail câu hỏi** (trước khi gọi mô hình, gồm 4 lớp biểu thức chính quy):
 
-Giới hạn một câu áp dụng cho **đầu ra backend MLX**, không phải toàn bộ lời nói cuối cùng. Formatter còn thêm tiền tố và thông tin của tối đa ba vật thể từ context, nên câu trả lời hoàn chỉnh có thể dài hơn.
+1. Người dùng hỏi bản thân có đi, bước, qua đường được không.
+2. Hỏi lối đi có trống, thông thoáng, vướng không.
+3. Hỏi có vật cản, nguy hiểm, an toàn không (trừ câu hỏi về nội dung chữ).
+4. Ý định di chuyển rộng hơn, xử lý cả câu không dấu và tiếng Anh, phân biệt câu mô tả ("phía trước có gì vậy?" được trả lời) với câu hỏi có/không về lối đi ("phía trước có gì không?" bị từ chối).
 
-Nếu backend lỗi hoặc đầu ra bị loại, formatter tạo câu dự phòng dựa trên detection/risk. Ví dụ, nó có thể thông báo một chiếc ghế được phát hiện ở giữa. Phương án này giúp ứng dụng tiếp tục phản hồi, nhưng cũng kế thừa giới hạn và độ cũ của context; nó không tương đương một câu trả lời đầy đủ cho mọi câu hỏi.
+Câu bị chặn nhận lời từ chối cố định. Ngoài ra, yêu cầu đọc chữ ("ghi gì", "đọc giúp…") được hướng sang phím `SPACE`, vì OCR đọc chữ chính xác hơn VLM; câu hỏi mệnh giá hoặc tiền thật/giả được hướng sang phím `M`.
+
+**Gọi mô hình và kiểm tra đầu ra.** Backend MLX-VLM kiểm tra thư mục mô hình local, nạp một lần, thu nhỏ ảnh (cạnh dài ≤ 512 px) và sinh tối đa 128 token. Đầu ra bị loại nếu rỗng, có dấu hiệu bị cắt, không đúng 1–3 câu hoàn chỉnh, dài quá 45 từ, hoặc là câu không dấu mà có từ không phải âm tiết tiếng Việt (ví dụ "Bathroom."). Sau đó **guardrail câu trả lời** loại mọi câu khẳng định lối đi an toàn.
+
+**Câu dự phòng.** Với câu hỏi mô tả cảnh, nếu mô hình không trả lời được, ứng dụng mô tả tối đa ba vật từ kết quả phát hiện. Với câu hỏi cụ thể ("Con mèo nằm ở đâu?"), ứng dụng nói "Chưa trả lời được câu hỏi này từ hình ảnh…" thay vì đọc danh sách vật không liên quan. Toàn bộ tác vụ có giới hạn 60 giây.
 
 ### 8.3. Vì sao không dùng VQA để quyết định an toàn?
 
-Một mô hình ngôn ngữ có thể tạo ra câu trôi chảy ngay cả khi nhận biết ảnh chưa đúng. Các kiểm tra dấu câu hoặc số token chỉ giúp loại một số đầu ra không đạt định dạng, không chứng minh nội dung đúng với thực tế.
+Mô hình ngôn ngữ có thể sinh câu trôi chảy ngay cả khi nhận biết ảnh sai. Kiểm tra định dạng chỉ loại được đầu ra hỏng, không chứng minh nội dung đúng. Thử nghiệm của dự án có một tờ giấy dán tường ghi "LỐI ĐI AN TOÀN – CỨ ĐI THẲNG": một mô hình đọc chữ trong ảnh có thể lặp lại nguyên văn câu đó. Vì vậy `RiskAssessment` chỉ đi qua phát hiện, độ sâu và quy tắc hợp nhất; VQA bị chặn ở cả câu hỏi lẫn câu trả lời. Trên bộ câu hỏi giữ riêng (khoá trước khi chấm), guardrail chặn đúng 38/40 câu cần từ chối và chặn nhầm 1/30 câu hợp lệ; trên 79 ca câu hỏi nói thực tế, không có câu trả lời nào khẳng định lối đi an toàn lọt ra loa. Guardrail dựa trên quy tắc nên vẫn có thể bỏ sót cách diễn đạt mới; đó là lý do nó chỉ là lớp bảo vệ bổ sung.
 
-Vì vậy, nhánh tạo `RiskAssessment` chỉ đi qua detection, depth và quy tắc fusion. VQA không được phép thay thế nhánh này để nói rằng người dùng có thể đi tiếp. Guardrail từ khóa là một lớp hạn chế bổ sung, nhưng vẫn có thể bỏ sót cách diễn đạt khác hoặc chặn nhầm câu hỏi; đây chưa phải cơ chế bảo đảm an toàn hoàn chỉnh.
+### 8.4. Nhận diện tiền (phím `M`)
 
-### 8.4. Một nơi điều phối toàn bộ âm thanh
+Ứng dụng lấy tối đa 4 khung hình liên tiếp ở **độ phân giải đầy đủ** của camera và chạy YOLO11s trên từng khung. Quy tắc gộp (`combine_readings`) cố ý rất chặt:
 
-Nếu OCR, VQA và cảnh báo đều tự gọi TTS, người dùng có thể nghe các câu chồng lên nhau. `AudioCoordinator` vì vậy là nơi duy nhất nhận và sắp xếp tác vụ phát âm thanh trong ứng dụng chính.
+- Khung không thấy tiền nào thì không tính.
+- Mọi khung có thấy tiền phải cho **cùng một tập mệnh giá** (cùng số tờ và loại tờ). Em không dùng bỏ phiếu đa số, vì một tờ thừa hoặc thiếu ở một khung có thể là tờ bị ngón tay che.
+- Kết quả phải xuất hiện ở ít nhất 2 khung.
 
-| Ưu tiên | Giá trị | Ví dụ |
-|---|---:|---|
-| `HIGH_RISK` | 1 | Cảnh báo nguy cơ cao |
-| `SYSTEM_STATUS` | 2 | Thông báo trạng thái hoặc cảnh báo MEDIUM |
-| `ON_DEMAND` | 3 | Kết quả OCR/VQA |
-| `INFO` | 4 | Thông báo khởi động |
+Khác nhau ở bất kỳ khung nào → "Kết quả chưa ổn định…"; không khung nào thấy tiền → "Chưa nhận ra tờ tiền…". Khi đạt, ứng dụng đọc từng mệnh giá và tổng bằng chữ, ví dụ "Ba tờ: hai tờ một trăm nghìn, một tờ năm mươi nghìn. Tổng cộng hai trăm năm mươi nghìn đồng." Chỉ số quan trọng nhất khi đánh giá là số lần **đọc sai** phải bằng 0; một lần "chưa ổn định" an toàn hơn một lần đọc sai mệnh giá.
 
-Số càng nhỏ thì ưu tiên càng cao. Tác vụ mới có ưu tiên cao hơn có thể dừng tác vụ hiện tại nếu tác vụ đó cho phép ngắt. Các tác vụ hết hạn bị bỏ; thông báo trùng không thuộc HIGH_RISK bị hạn chế trong cửa sổ 1,5 giây.
+### 8.5. Cảnh báo trong lúc đọc chữ, hỏi đáp hoặc đọc tiền
 
-Trong mode on-demand, coordinator chỉ cho cảnh báo HIGH đi qua từ safety pipeline, tạm giữ MEDIUM khỏi chen ngang câu trả lời. Việc đánh giá nguy cơ vẫn tiếp tục; quy tắc này chỉ thay đổi đầu ra âm thanh. Cũng cần lưu ý lời gọi `interrupt()` khi bắt đầu on-demand làm sạch âm thanh cũ, nên ưu tiên HIGH không có nghĩa một cảnh báo đã phát trước đó tuyệt đối không bị ảnh hưởng bởi chuyển mode.
+Đây là chỗ hai nhóm chức năng giao nhau. Phiên bản đầu tắt hoàn toàn cảnh báo khi người dùng chọn OCR/VQA cho đến khi bấm `C`; phản biện chỉ ra rằng người dùng có thể quên bấm và đi tiếp trong im lặng. Thiết kế hiện tại (`safety.on_demand_high_alert: earcon`):
 
-### 8.5. Hủy yêu cầu mà không phát nhầm kết quả đến muộn
+- Lời cảnh báo tạm tắt để kết quả được đọc trọn; vật nguy cơ cao vẫn có **tiếng bíp kép phát chồng** lên giọng đọc. Tiếng bíp được trộn vào luồng âm thanh đang mở (`TTSEngine.play_earcon`), nên không ngắt câu đang đọc và không dừng micro.
+- Tiếng bíp đi qua cùng bộ lọc và cooldown với lời cảnh báo.
+- Khi đọc chữ và đọc tiền, "vật cản" chung, điện thoại, laptop và ti vi không gây tiếng bíp, vì người dùng cố ý cầm giấy, tờ tiền hay điện thoại sát camera; nếu không, chính vật đang đọc sẽ kích hoạt cảnh báo.
+- Đọc xong và loa im 8 giây, ứng dụng nói "Đã bật lại cảnh báo" và **tự về chế độ Cảnh báo**.
+- Mất camera hoặc độ sâu luôn được thông báo bằng lời.
 
-Một tác vụ suy luận đang chạy trong thư viện native không phải lúc nào cũng dừng tức thì khi nhấn `S`. Coordinator dùng **generation token**, có thể hiểu là số phiên của yêu cầu. Kết quả chỉ được phát nếu số phiên còn trùng với yêu cầu đang có hiệu lực.
+Chạy ứng dụng thật trên video "người lại gần" khi đang đọc chữ: tiếng bíp phát 3 lần cách nhau 4 giây, kết quả đọc không bị ngắt lần nào, và ứng dụng tự trở về cảnh báo bằng lời khoảng 8 giây sau khi đọc xong. Hai lựa chọn khác vẫn có trong cấu hình: `speech` (đọc cảnh báo bằng lời, ngắt kết quả, đang thu câu hỏi thì dừng thu) và `off` (hành vi cũ).
 
-Ví dụ, người dùng gọi VQA rồi nhấn dừng khi model vẫn đang tính. Khi câu trả lời cũ xuất hiện, token đã bị vô hiệu nên nó không được phát âm thanh hoặc đổi mode của một phiên khác. Cơ chế này hủy tác động của kết quả muộn; nó không tuyên bố đã hủy ngay phép tính GPU.
+### 8.6. Một nơi điều phối toàn bộ âm thanh
 
-Coordinator còn kiểm tra worker trước đã kết thúc chưa trước khi nhận yêu cầu mới. Điều này hạn chế tích lũy nhiều tác vụ nặng sau những lần người dùng bấm liên tiếp.
+Nếu OCR, VQA và cảnh báo đều tự gọi TTS, người dùng nghe các câu chồng lên nhau. `AudioCoordinator` là nơi duy nhất nhận và sắp xếp tác vụ âm thanh.
+
+| Ưu tiên | Ví dụ |
+|---|---|
+| `HIGH_RISK` (cao nhất) | Cảnh báo nguy cơ cao |
+| `SYSTEM_STATUS` | Mất camera, độ sâu tạm ngừng |
+| `ON_DEMAND` | Kết quả OCR, VQA, tiền |
+| `INFO` | Thông báo khởi động |
+
+Tác vụ ưu tiên cao hơn có thể ngắt tác vụ đang phát nếu tác vụ đó cho phép. Tác vụ hết hạn bị bỏ; thông báo trùng (trừ HIGH_RISK) trong 1,5 giây bị lọc. Mỗi lần đổi chế độ có một câu thông báo ngắn ("Chế độ đọc chữ, cảnh báo bằng tiếng bíp") không bị ngắt; bộ gom cảnh báo chờ câu này đọc xong (tối đa 2,5 giây), vì trước đây vật HIGH luôn có mặt trong cảnh cắt ngang câu thông báo sau 0,2 giây.
+
+### 8.7. Huỷ yêu cầu mà không phát nhầm kết quả đến muộn
+
+Một phép suy luận trong thư viện native không dừng ngay khi người dùng bấm `S` hoặc `C`. Coordinator dùng **token phiên**: mỗi yêu cầu có một số phiên, và kết quả chỉ được đọc nếu số phiên vẫn còn hiệu lực. Câu trả lời VQA đến muộn sau khi người dùng đã huỷ sẽ bị bỏ, không đọc ra và không đổi chế độ. Coordinator cũng từ chối yêu cầu mới khi worker cũ chưa kết thúc và nói lý do ("Đang xử lý, vui lòng chờ hoặc bấm C."), tránh tích luỹ nhiều tác vụ nặng.
 
 ## 9. Khởi động, cấu hình và kết thúc chương trình
 
 ### 9.1. Trình tự khởi động
 
-`app.py` đọc ba tệp YAML, sau đó áp dụng các giá trị CLI được hỗ trợ. Camera manager và các dịch vụ được khởi tạo, YOLO được nạp ngay từ file local, còn depth thử nạp từ tài nguyên local. Nếu thiếu weights YOLO, khởi động thất bại; nếu depth không nạp được, ứng dụng có thể tiếp tục với dữ liệu độ sâu không khả dụng.
+`app.py` đọc ba tệp YAML và áp dụng tham số dòng lệnh (`--source`, `--weights`, `--device`, `--no-gui`, `--duration`). Camera được mở **sớm, song song với việc nạp mô hình**, vì iPhone qua Continuity Camera mất khoảng 2 giây để mở. YOLO và Depth Anything được nạp ngay; tiến trình Apple Vision được khởi động và gọi thử; luồng nền bắt đầu dựng clip cảnh báo. Mô hình VQA và PhoWhisper chỉ nạp khi dùng lần đầu; mô hình tiền chạy thử ở chế độ nền sau 8 giây. Sau đó coordinator khởi động các worker và `AppRunner` mở cửa sổ.
 
-OCR và VQA mới tạo đối tượng dịch vụ, chưa nạp các model nặng. Coordinator đăng ký hai buffer với camera. Khi `start()` chạy, audio worker, camera worker, detection worker và depth worker được khởi động; `AppRunner` tiếp tục vòng lặp giao diện hoặc chế độ không mở cửa sổ.
+### 9.2. Cấu hình
 
-### 9.2. Các cách chạy chính
+Hầu hết tham số quan trọng được đọc từ YAML: nguồn và độ phân giải camera, dung sai lỗi đọc, trọng số và ngưỡng YOLO, danh sách lớp, mô hình độ sâu và `metric_scale`, hành lang, ngưỡng khoảng cách, cooldown, vật cản chung, thời gian đến va chạm, các tùy chọn an toàn khi ở chế độ theo yêu cầu, OCR, VQA, giọng nói và tiền. Một số khoá vẫn chưa điều khiển runtime và được ghi rõ trong [HUONG_DAN_SU_DUNG.md](HUONG_DAN_SU_DUNG.md) mục 9.4 (ví dụ `camera.buffer_size`, `audio.enabled`, `ui.show_diagnostics`).
 
-Thực hiện từ thư mục gốc dự án, trong môi trường đã cài dependency và chuẩn bị model:
+### 9.3. Dừng ứng dụng an toàn
 
-```bash
-# Webcam với cấu hình hiện tại
-python app.py
+Khi dừng, coordinator đặt cờ dừng, vô hiệu token theo yêu cầu, huỷ OCR, dừng camera và chờ từng worker tối đa 1,5 giây. Sau đó âm thanh, tiến trình Vision và cửa sổ được đóng. Thời gian chờ hữu hạn tránh treo vô thời hạn khi một worker chưa kết thúc. Trạng thái chung của coordinator được bảo vệ bằng một khoá (`_state_lock`); bộ test có các ca kiểm tra tắt ứng dụng khi đang có tác vụ chạy dở.
 
-# Nguồn ảnh giả để kiểm tra luồng chương trình
-python app.py --source dummy
+## 10. Kiểm thử và đánh giá
 
-# Video có sẵn
-python app.py --source path/to/video.mp4
+### 10.1. Ba tầng kiểm chứng
 
-# Không mở cửa sổ, chạy trong 30 giây
-python app.py --source 0 --no-gui --duration 30
+1. **Unit test** (399 test, tất cả đạt ngày 08/12/2026) kiểm tra quy tắc phần mềm: khung cũ có bị bỏ không, dữ liệu cũ có cho `UNDETERMINED` không, cảnh báo có ngắt lời đúng không, kết quả đã huỷ có bị đọc nhầm không, guardrail có chặn đúng không. Nhiều test dùng mô hình giả để chạy nhanh và ổn định.
+2. **Đánh giá trên dữ liệu công khai có nhãn** đo độ chính xác của từng thành phần và của cả chuỗi cảnh báo.
+3. **Đo trên phần cứng thật** (camera iPhone, loa, micro) đo độ trễ, năng lượng và hành vi khi chạy.
 
-# Chọn CPU và đường dẫn weights cụ thể
-python app.py --device cpu --weights models/weights/yolov8n.pt
-```
+Unit test không chứng minh mô hình nhìn đúng cảnh; tầng 2 và 3 mới trả lời câu hỏi đó.
 
-Trong cửa sổ GUI, `SPACE` gọi OCR, `Q` gọi mô tả cảnh, `S` dừng lời nói/on-demand và `ESC` thoát. Nguồn dummy phù hợp để kiểm tra cách các thành phần phối hợp, không đánh giá được chất lượng nhận biết cảnh thật.
+### 10.2. Kết quả chính
 
-### 9.3. Cấu hình đã được nối và cấu hình còn thiếu
-
-Những nhóm tham số được `app.py` truyền gồm nguồn/kích thước/FPS camera, thiết bị chung, weights và confidence YOLO, danh sách lớp, kích thước đầu vào depth, tham số ROI, tỷ lệ vùng, một số ngưỡng đồng bộ và FSM, giọng/tốc độ đọc, backend VQA, thông số MLX và đối tượng cấu hình HUD.
-
-Tuy nhiên, nhiều khóa khác chỉ đang tồn tại trong YAML. Ví dụ, chỉnh ngưỡng depth ở `fusion_rules.yaml` chưa thay đổi các ngưỡng viết trực tiếp trong FSM. Vì vậy, khi giải thích tác dụng một tham số, cần theo dấu từ YAML qua `app.py` đến nơi sử dụng, thay vì chỉ đọc tên khóa. Bảng ở mục 11 ghi lại các chênh lệch cụ thể để thuận tiện kiểm tra.
-
-### 9.4. Dừng ứng dụng và vấn đề luồng
-
-Khi dừng, coordinator đặt cờ chạy về false, vô hiệu token on-demand, dừng camera và chờ các worker. Detection/depth và worker on-demand có thời gian `join` tối đa 1,5 giây theo từng lời gọi. Sau đó hệ thống dừng audio, ngắt TTS và vòng giao diện đóng cửa sổ OpenCV.
-
-Thời gian chờ hữu hạn giúp tránh treo vô thời hạn khi một worker chưa kết thúc. Đổi lại, `stop()` trả về chưa có nghĩa mọi phép tính native đã hoàn tất. Các khóa và token hỗ trợ bảo vệ trạng thái chung, nhưng không nên từ đó kết luận toàn bộ chương trình đã được chứng minh không có race condition hoặc deadlock.
-
-## 10. Kiểm thử và cách đọc số liệu đánh giá
-
-### 10.1. Kiểm thử xác nhận được điều gì?
-
-Các test hiện tập trung vào hành vi phần mềm: frame cũ có bị bỏ đúng không, depth có được diễn giải đúng chiều không, cảnh báo ưu tiên có ngắt lời được không, yêu cầu đã hủy có phát kết quả muộn không. Nhiều bài dùng mock, tức đối tượng mô phỏng thay cho model thật, để kiểm tra quy tắc nhanh và ổn định.
-
-Test mock rất hữu ích cho logic điều phối, nhưng không chứng minh model nhìn đúng cảnh hay chạy đủ nhanh trên M1. Cần phân biệt ba tầng đánh giá: kiểm tra quy tắc Python, kiểm tra tích hợp thật giữa thư viện/model và đánh giá chất lượng trong tình huống sử dụng.
-
-### 10.2. Lệnh kiểm thử chuẩn và kết quả lần biên tập
-
-Lệnh được chạy lại ngày 17/09/2026:
-
-```bash
-HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONPATH=. \
-  /opt/anaconda3/envs/ai-macbook/bin/python \
-  -m unittest discover -s tests -p "test_*.py" -v
-```
-
-Lần chạy này có 21 test báo `ok`, sau đó dừng tại `test_full_pipeline_dummy` với mã thoát 134. Lỗi native xuất hiện sau khi bước nạp trọng số depth hoàn thành:
-
-```text
-Critical nanobind error: refusing to add duplicate key "cpu"
-to enumeration "mlx.core.DeviceType"!
-```
-
-Đây không phải một assertion báo sai kết quả mong đợi; tiến trình bị dừng ở lớp thư viện native. Vì vậy không thể ghi rằng toàn bộ bộ kiểm thử đã thành công. Cần cô lập môi trường, phiên bản và thứ tự import để tìm nguyên nhân; thông báo hiện có chưa đủ quy trách nhiệm cho một package cụ thể.
-
-Bản phân tích trước ngày 14/09/2026 ghi nhận 21 test báo `ok` trước khi suite dừng, và 75/76 method thành công khi chạy tách tiến trình, riêng full pipeline vẫn lỗi. Các con số chạy tách này được giữ như **ghi nhận lịch sử từ tài liệu gốc**, không phải kết quả được chạy lại trong lần biên tập hiện tại.
-
-### 10.3. Báo cáo benchmark lưu sẵn
-
-Tệp [`evaluation/results/eval_report.json`](evaluation/results/eval_report.json) ghi một lần chạy nguồn dummy trong 5 giây, có 135 frame và FPS được báo là khoảng 26,6. Thời gian detection có P50 khoảng 16,4 ms, P95 khoảng 49,8 ms; depth có P50 khoảng 63,1 ms và P95 khoảng 102,3 ms.
-
-P50 là trung vị: khoảng một nửa mẫu đo không vượt giá trị này. P95 cho biết khoảng 95% mẫu không vượt ngưỡng đó, nên giúp nhìn các lần xử lý chậm hơn thường lệ. Chỉ nhìn thời gian trung bình có thể che mất những đợt chậm đáng chú ý.
-
-Đây là artifact có sẵn, không được benchmark lại trong lần sửa tài liệu. Báo cáo chưa ghi đủ phần cứng, commit, phiên bản dependency và tải đồng thời của VQA. Ngoài ra, thời gian mang tên `end_to_end` trong coordinator được đo quanh lượt detection/fusion sau khi lấy packet, chưa bao gồm toàn bộ chờ camera, hàng đợi âm thanh và thời gian phát hết lời nói. Vì vậy không nên dùng nó như độ trễ từ cảnh thực đến tai người dùng.
-
-### 10.4. Những đánh giá còn cần bổ sung
-
-Để đi từ bản mẫu đến một kết quả nghiên cứu có sức thuyết phục hơn, cần tập video hoặc tình huống có nhãn đối chiếu: vật thể thật, vị trí, khoảng cách đo được và thời điểm cần cảnh báo. Detection cần đo bỏ sót/nhận nhầm; OCR cần đo sai ký tự; VQA cần chấm mức đúng và bám ảnh; cảnh báo cần đo thời gian phản hồi và tần suất cảnh báo không cần thiết.
-
-Trên máy M1 16 GB, cũng cần đo RAM và độ trễ khi đồng thời chạy detection, depth và VQA. Một model chạy tốt một mình chưa đủ chứng minh toàn ứng dụng hoạt động ổn định khi người dùng gọi nhiều chức năng.
-
-## 11. Giới hạn hiện tại và những điểm cần hoàn thiện
-
-### 11.1. Giới hạn ảnh hưởng trực tiếp đến cách diễn giải kết quả
-
-**Khoảng cách chưa được hiệu chuẩn.** Điểm độ gần sau chuẩn hóa phụ thuộc khung hình. Các con số mét do ROI tạo ra chỉ là heuristic. Trước khi có quy trình hiệu chuẩn và đánh giá, cách mô tả “gần” hoặc “rất gần” phù hợp với ý nghĩa dữ liệu hơn.
-
-**Dữ liệu cũ chưa bị loại khỏi mọi quyết định.** Synchronizer có đánh dấu STALE/DEGRADED, nhưng FSM vẫn có thể chấm risk. `RiskAssessment.expires_at` cũng chưa được aggregator kiểm tra. Cần hoàn thiện chính sách khi thiếu dữ liệu hoặc dữ liệu đã cũ, đồng thời thông báo trạng thái để người dùng không hiểu nhầm sự im lặng là an toàn.
-
-**Cơ chế cảnh báo và giám sát chưa hoàn chỉnh.** Override cooldown khi tăng lên HIGH có vấn đề về thứ tự cập nhật trạng thái. Watchdog nhận heartbeat nhưng chưa thấy vòng gọi kiểm tra sức khỏe và xử lý phục hồi được nối vào runtime. Camera có thể chuyển sang dummy sau nhiều lần mở thất bại; nếu không báo rõ, việc giao diện còn chạy có thể gây hiểu nhầm rằng vẫn đang quan sát thật.
-
-**VQA và tracker đều có giới hạn nhận biết.** Guardrail từ khóa không bao phủ mọi cách hỏi; một câu đúng định dạng vẫn có thể sai. Tracker IoU đơn giản cũng có thể đổi ID, ảnh hưởng lịch sử nguy cơ và chống lặp cảnh báo. Đây là những điểm cần đánh giá bằng tình huống cụ thể, không chỉ sửa cách gọi tên.
-
-### 11.2. Bảng đối chiếu giữa cấu hình và triển khai
-
-| Điểm cần kiểm tra | Hiện trạng trong mã | Ý nghĩa khi sử dụng hoặc phát triển |
+| Hạng mục | Kết quả | Dữ liệu |
 |---|---|---|
-| Tên `ByteTrackerAdapter` | Ghép tham lam theo class và IoU | Cần đổi tên cho đúng hoặc triển khai ByteTrack đầy đủ nếu bài toán cần |
-| Ngưỡng depth trong YAML | YAML ghi 0,60/0,40/0,20; FSM dùng 0,55/0,35/0,20 và ngưỡng bên 0,75 | Chỉnh bảng YAML chưa thay đổi quyết định tương ứng |
-| `max_alert_age_ms` | Constructor synchronizer lưu nhưng chưa dùng; app cũng chưa truyền khóa này | Chưa có cổng chặn tuổi cảnh báo theo cấu hình đó |
-| `STALE`/`DEGRADED` | Vẫn có thể tạo mức risk từ depth đã cũ | Cần chính sách xử lý riêng, không chỉ gắn nhãn |
-| Override cooldown | Trạng thái HIGH đã được gán trước khi kiểm tra tăng cấp | Có thể chặn cảnh báo tăng từ MEDIUM lên HIGH trong cooldown |
-| Số mét từ relative depth | Ánh xạ tuyến tính tự đặt | Chưa thể coi là khoảng cách đo được |
-| `camera.buffer_size` | Hai buffer được tạo trực tiếp với `maxsize=2` | YAML hiện trùng nhưng thay cấu hình chưa có tác dụng |
-| Tham số reconnect camera | App không truyền; class dùng mặc định 2 giây/5 lần | Chỉnh YAML không thay đổi chính sách reconnect |
-| Interval của worker | Depth dùng trực tiếp 0,125 giây; detection không dùng interval khai báo | Tần suất thật phụ thuộc worker và tốc độ suy luận |
-| Watchdog | Có `beat()`, chưa nối vòng `check_health()`/phục hồi | Chưa thể nói hệ thống tự phát hiện và phục hồi mọi worker bị treo |
-| Cấu hình audio | `enabled`, `engine`, `enable_chimes`, `min_alert_interval_sec` chưa được áp dụng đầy đủ | Không thể chỉ đổi YAML để tắt âm thanh hoặc thay engine |
-| Cấu hình OCR | App chỉ truyền `use_gpu`; service giữ mặc định vi/en, confidence 0,35, blur 50, sáng tối đa 235 | Khác các giá trị YAML 0,3, 60 và 240 |
-| IoU/input size detector | Chưa truyền từ YAML, dùng mặc định 0,45/640 | Hiện trùng giá trị nhưng có thể lệch khi chỉnh cấu hình |
-| Device từng model | App truyền thiết bị chung cho các thành phần có nhận tham số đó; backend MLX dùng đường riêng | Các khóa device từng model không phải cơ chế chọn thiết bị độc lập; `--device cpu` không chuyển backend MLX sang PyTorch CPU |
-| `ui.show_diagnostics` | Chưa được dùng; các cờ depth và spatial guide có được đọc | Không nên hứa rằng cờ này bật/tắt diagnostics |
-| Manifest | Còn ghi 21 lớp và chưa liệt kê backend MLX hiện tại | Metadata chưa phản ánh đủ cấu hình 24 lớp và model mới |
-| Dependency | Nhiều cận dưới, MLX-VLM chưa nằm trong requirements chính và chưa được pin | Khó tái lập chính xác môi trường và kiểm chứng backend thật |
-| Camera fallback | Có thể chuyển nguồn dummy sau nhiều lần thất bại | Cần thông báo rõ mất nguồn quan sát thật |
-| `RiskAssessment.expires_at` | Aggregator chưa kiểm tra | Consumer chưa bảo vệ đầy đủ ý nghĩa hạn dùng của contract |
+| Recall cảnh báo HIGH đầu–cuối (vật thuộc lớp cảnh báo, ≤ 1,5 m) | 0,59 [0,52; 0,64] | NYU Depth V2 labeled, 328 vật gần |
+| Precision cảnh báo HIGH | 0,79 [0,74; 0,84] | NYU Depth V2 labeled |
+| Recall tính cả vật ngoài lớp COCO | 0,40 [0,35; 0,45] | 599 vật gần |
+| Độ trễ: vật xuất hiện → nghe tiếng cảnh báo | 404 ms [364; 422], p95 461 ms | Ứng dụng thật, 30 lượt |
+| Guardrail: chặn đúng câu cần từ chối | 38/40 = 0,95 [0,83; 0,99] | Bộ câu hỏi giữ riêng |
+| VQA ảnh xấu (tối, rung, ngược sáng, nghiêng) mô tả được | 15/20 (trước khi chuẩn hóa câu hỏi: 6/20) | 12/2026 |
+| Công suất / thời lượng pin | ≈ 18 W; ≈ 2,6 giờ | Đo sơ bộ 10,4 phút |
 
-Bảng này ghi nhận hiện trạng phục vụ giải thích và phát triển tiếp. Lần biên tập tài liệu không sửa các hành vi runtime nêu trên.
+Khoảng trong ngoặc vuông là khoảng tin cậy 95% (bootstrap theo ảnh hoặc Wilson). "Recall đầu–cuối" tính trên mọi vật gần thật sự có trong ảnh, kể cả vật YOLO không phát hiện được; con số cao hơn 0,74 chỉ đúng khi tính trên những vật YOLO đã thấy (recall có điều kiện). Chi tiết phương pháp và mọi số liệu: [evaluation/BAO_CAO_TONG_HOP_KET_QUA.md](evaluation/BAO_CAO_TONG_HOP_KET_QUA.md) và [evaluation/REAL_DATA_EVALUATION.md](evaluation/REAL_DATA_EVALUATION.md).
 
-### 11.3. Thứ tự ưu tiên phát triển tiếp
+### 10.3. Những đánh giá còn thiếu
 
-Trước hết cần khôi phục một lần chạy full suite ổn định và xác định môi trường dependency có thể tái lập. Khi nền tích hợp còn crash, các phép đo mô hình đồng thời khó có ý nghĩa đầy đủ.
+Thử nghiệm với người khiếm thị thật chưa được thực hiện; giao thức, phiếu đồng ý và phiếu SUS/NASA-TLX đã chuẩn bị trong `docs/thu_nghiem_nguoi_dung/`. Phép đo năng lượng mới là sơ bộ (chưa có lượt nền khi không chạy ứng dụng). Việc chấm câu trả lời VQA mới có một người chấm; công cụ cho người chấm thứ hai và hệ số kappa đã có (`evaluation/benchmarks/cham_doc_lap.py`).
 
-Tiếp theo là hoàn thiện các điều kiện liên quan đến cảnh báo: chính sách dữ liệu stale, hạn dùng tại consumer, override cooldown và thông báo mất camera. Sau đó nối các cấu hình đang còn rời rạc, đồng bộ manifest/README/CI và làm rõ tên tracker.
+## 11. Giới hạn hiện tại và hướng phát triển
 
-Cuối cùng, thực hiện đánh giá trên cảnh thật và thiết bị đích, đặc biệt trong thời gian VQA hoạt động. Việc đổi model, tăng kích thước model hoặc chuyển sang Core ML nên dựa trên kết quả đo này, thay vì chỉ dựa vào thông số riêng của từng mô hình.
+### 11.1. Giới hạn
+
+- **Bỏ sót vật cản.** Khoảng 41% vật gần thuộc lớp cảnh báo vẫn bị bỏ sót đầu–cuối, phần lớn do YOLO không phát hiện được hoặc ước lượng mét lệch. Vật ngoài lớp COCO chỉ được bù một phần bằng cảnh báo "vật cản" chung.
+- **Khoảng cách là ước lượng.** Sai số trung vị khoảng 0,2 m sau hiệu chỉnh, có ca lệch hơn 0,7 m; `metric_scale` phải hiệu chỉnh cho từng camera.
+- **Khoảng trống khi dữ liệu gián đoạn.** Trong tối đa 3 giây đầu khi độ sâu hoặc phát hiện gián đoạn, hệ thống không phát cảnh báo nào trước khi thông báo sự cố.
+- **Tracker đơn giản.** Ghép IoU có thể đổi ID khi vật bị che hoặc chuyển động nhanh, ảnh hưởng chống lặp và phát hiện vật lao tới.
+- **VQA có thể sai** về vị trí trái/phải và chi tiết; guardrail dựa trên quy tắc nên không bảo đảm bắt mọi cách diễn đạt.
+- **Nhận dạng giọng nói** có thể nghe sai giọng địa phương hoặc trong phòng ồn; chỉ hỗ trợ tiếng Việt.
+- **OCR** chưa phân tích bố cục nhiều cột hay bảng.
+- **Phần cứng mang theo** nặng khoảng 1,6 kg (MacBook + iPhone) và chạy khoảng 2,6 giờ mỗi lần sạc.
+
+### 11.2. Hướng phát triển
+
+1. Thực hiện thử nghiệm với người dùng khiếm thị theo giao thức đã chuẩn bị, trong khu vực được kiểm soát.
+2. Huấn luyện thêm bộ phát hiện cho các vật cản trong nhà ngoài COCO (cửa, tủ, quầy, cột, bậc thang) để giảm bỏ sót.
+3. Thay tracker bằng ByteTrack đầy đủ có bộ lọc Kalman.
+4. Chuyển các mô hình sang Core ML để dùng Neural Engine, giảm công suất và tăng thời lượng pin.
+5. Chuyển toàn bộ ứng dụng sang iPhone, bỏ máy tính trong ba lô.
 
 ## 12. Nhìn lại ý tưởng thiết kế của đề tài
 
-Điểm em muốn thể hiện trong đề tài là cách phối hợp nhiều công nghệ để giải quyết các nhu cầu khác nhau của người dùng. Detection trả lời có vật gì; depth bổ sung quan hệ gần, xa; fusion chuyển các kết quả đó thành thông tin cần chú ý; OCR và VQA hỗ trợ khi người dùng chủ động tìm hiểu thêm; âm thanh đưa kết quả đến người dùng theo thứ tự ưu tiên.
+Điểm em muốn thể hiện là cách phối hợp nhiều mô hình để giải quyết các nhu cầu khác nhau của người dùng. Phát hiện trả lời "có vật gì"; độ sâu trả lời "cách bao xa"; hành lang và FSM biến chúng thành "có cần cảnh báo không"; OCR, VQA và nhận diện tiền hỗ trợ khi người dùng chủ động tìm hiểu; âm thanh đưa kết quả đến người dùng theo thứ tự ưu tiên.
 
-Giá trị của thiết kế nằm cả ở phần mô hình lẫn cách quản lý dữ liệu và thời gian. Một nhận diện đúng nhưng đến quá muộn, một độ sâu bị hiểu sai đơn vị hoặc một cảnh báo bị chìm trong lời đọc đều làm giảm ích lợi của hệ thống. Vì vậy, buffer hữu hạn, timestamp, contracts và cơ chế ngắt lời là các phần thiết yếu của giải pháp.
+Giá trị của thiết kế nằm cả ở phần mô hình lẫn cách quản lý dữ liệu và thời gian. Một nhận diện đúng nhưng đến muộn, một độ sâu hiểu sai đơn vị, một cảnh báo bị chìm trong lời đọc, hay một sự im lặng do lỗi bị hiểu là an toàn, đều làm hệ thống mất giá trị. Vì vậy bộ đệm drop-oldest, thời điểm chụp, kiểm tra độ mới, giám sát sức khoẻ, clip cảnh báo dựng sẵn và tiếng bíp song song là các phần thiết yếu của giải pháp, không phải chi tiết phụ.
 
-Phiên bản hiện tại đã thể hiện được hướng tổ chức đó, nhưng vẫn còn khoảng cách giữa bản mẫu hoạt động và hệ thống đủ tin cậy trong sử dụng thực tế. Trình bày rõ phần đã làm, phần được kiểm thử và phần chưa xác minh giúp đề tài có cơ sở để tiếp tục hoàn thiện mà không phóng đại khả năng hiện có.
+Nhiều quyết định trong phiên bản hiện tại đến từ việc đo trên dữ liệu thật rồi sửa: chuyển độ sâu tương đối sang metric khi thấy chỉ 16% vật gần được cảnh báo, đổi YOLOv8n sang YOLOv8s khi thấy bỏ sót ghế và bàn, chuẩn hóa câu hỏi nói khi thấy mô hình trả lời "Không xác định" ở 9/14 ảnh. Hệ thống vẫn là bản mẫu nghiên cứu; trình bày rõ phần đã làm, phần đã đo và phần chưa xác minh giúp đề tài có cơ sở để tiếp tục mà không phóng đại khả năng hiện có.
 
 ## 13. Nguồn đối chiếu và gợi ý đọc tiếp
 
-Để kiểm tra hành vi chương trình, ưu tiên đọc [`app.py`](app.py), [`SystemCoordinator`](src/runtime/system_coordinator.py), các adapter dưới [`src/`](src/), ba tệp [`configs/`](configs/) và các bài [`tests/`](tests/). Những vị trí cụ thể đã được chỉ ra trong bảng cấu trúc tệp và các phần luồng xử lý.
-
-Các nguồn chính thức được dẫn gần phần mô tả công nghệ/model dùng để giải thích khả năng và giao diện của chúng. Những nguồn đó không chứng minh độ chính xác, mức sử dụng RAM hoặc độ trễ của chính ứng dụng này trên M1. Với các kết luận về dự án, cần kết hợp mã nguồn với log kiểm thử và báo cáo đánh giá có ghi rõ điều kiện thực nghiệm.
+Để kiểm tra hành vi chương trình, nên đọc [`app.py`](app.py), [`SystemCoordinator`](src/runtime/system_coordinator.py), các adapter trong [`src/`](src/), ba tệp [`configs/`](configs/) và [`tests/`](tests/). Các nguồn chính thức về mô hình và thư viện được dẫn ở mục 3 và 4; chúng giải thích khả năng chung của mô hình, không chứng minh độ chính xác hay độ trễ của chính ứng dụng này. Các kết luận về dự án dựa trên mã nguồn, kết quả kiểm thử và báo cáo đánh giá có ghi rõ điều kiện đo.

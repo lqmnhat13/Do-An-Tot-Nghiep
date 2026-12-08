@@ -1,6 +1,6 @@
 # Hướng dẫn sử dụng hệ thống AI đa phương thức hỗ trợ người khiếm thị
 
-> Đối chiếu với mã nguồn ngày 17/09/2026, commit `12be6a7ab13cdafc3e6dd60fa1353ade3eeaa17d`. Thiết bị mục tiêu: macOS trên Apple Silicon M1, 16 GB RAM. Tài liệu hướng dẫn thao tác với phiên bản hiện tại; không giả định các chức năng mới chỉ được ghi trong cấu hình đã hoạt động đầy đủ.
+> Cập nhật ngày 08/12/2026, đối chiếu với mã nguồn trên nhánh `main` (bộ test 399/399 đạt). Thiết bị mục tiêu: macOS trên Apple Silicon M1, 16 GB RAM. Tổng quan kiến trúc và kết quả đánh giá xem [README.md](README.md).
 
 ## Mục lục
 
@@ -22,22 +22,23 @@
 <a id="gioi-thieu"></a>
 ## 1. Hệ thống làm được gì?
 
-Ứng dụng dùng camera để nhận biết một số vật thể, ước lượng độ gần tương đối và đưa ra cảnh báo bằng giọng nói tiếng Việt. Người dùng còn có thể nhấn phím để đọc chữ trong ảnh hoặc nói một câu hỏi về khung cảnh trước camera.
+Ứng dụng dùng camera để nhận biết một số vật thể, ước lượng khoảng cách (theo mét, cần hiệu chỉnh cho từng camera) và đưa ra cảnh báo bằng giọng nói tiếng Việt. Người dùng còn có thể nhấn phím để đọc chữ trong ảnh, nói một câu hỏi về khung cảnh trước camera, hoặc nhận diện mệnh giá tiền Việt Nam.
 
 | Chức năng | Cách kích hoạt trong ứng dụng chính | Kết quả |
 |---|---|---|
 | Quan sát và cảnh báo | Tự chạy sau khi khởi động; nhấn `C` để quay lại | Vật thể xuất hiện trên giao diện; một số tình huống tạo âm báo/lời cảnh báo |
 | Đọc chữ — OCR | Nhấn `SPACE` | Chụp ảnh hiện tại, nhận dạng chữ và đọc kết quả |
-| Nhận diện mệnh giá tiền | Đưa một tờ tiền phẳng, gần camera, đủ sáng rồi nhấn `M` | Đọc mệnh giá (ví dụ "Một trăm nghìn đồng.") hoặc "Chưa đọc rõ mệnh giá…" khi chưa chắc chắn |
+| Nhận diện mệnh giá tiền | Đưa một hoặc vài tờ tiền vào giữa khung hình, đủ sáng, rồi nhấn `M` | Đọc từng mệnh giá và tổng tiền (ví dụ "Hai tờ: một tờ một trăm nghìn, một tờ năm mươi nghìn. Tổng cộng một trăm năm mươi nghìn đồng."); nói "Chưa nhận ra tờ tiền…" hoặc "Kết quả chưa ổn định…" khi chưa chắc chắn |
 | Hỏi về khung cảnh — VQA | Nhấn `Q`, nghe tiếng bíp rồi nói câu hỏi | Chụp ảnh lúc hỏi xong, đọc lại câu đã nghe và trả lời bằng giọng nói |
+| Về chế độ Cảnh báo ngay | Nhấn `C` | Dừng đọc kết quả, huỷ tác vụ đang chờ, bật lại lời cảnh báo |
 | Dừng lời nói/yêu cầu hiện tại | Nhấn `S` | Ngắt âm thanh, vô hiệu kết quả on-demand đang chờ; giữ chế độ hiện tại |
 | Thoát | Nhấn `ESC` | Dừng ứng dụng và đóng cửa sổ |
 
 Detection, depth và đánh giá nguy cơ tiếp tục hoạt động trong mọi chế độ. Khi bạn chọn đọc chữ (Space), hỏi đáp (Q) hoặc đọc tiền (M), lời cảnh báo tạm tắt để kết quả được đọc trọn; nếu có vật nguy cơ cao, bạn vẫn nghe **tiếng bíp kép** chồng lên giọng đọc — hãy dừng lại và kiểm tra bằng gậy. Đọc xong và loa im khoảng 8 giây, hệ thống tự nói "Đã bật lại cảnh báo" và về chế độ Cảnh báo. Mất camera hoặc dữ liệu độ sâu luôn được nói ra. Khi đọc chữ hoặc đọc tiền, tờ giấy/tờ tiền/điện thoại bạn cầm sát camera không gây tiếng bíp. Cấu hình ở `configs/app_config.yaml` → `safety` (`on_demand_high_alert`: `earcon` | `speech` | `off`; `auto_return_warning_sec`). Nhấn `C` để về chế độ Cảnh báo. MEDIUM/LOW chỉ là thông tin hiển thị, không phát âm thanh.
 
-Đây là bản mẫu phục vụ nghiên cứu và trình diễn. Mức nguy cơ thấp hoặc không có lời cảnh báo không xác nhận rằng đường đi an toàn. Các con số mét xuất hiện trên giao diện/lời đọc hiện là ước lượng theo quy tắc chưa hiệu chuẩn. Khi thử nghiệm, nên quan sát tại chỗ hoặc trong khu vực được kiểm soát, có người hỗ trợ khi cần; không dùng kết quả để thay thế phương tiện hỗ trợ di chuyển đang có.
+Đây là bản mẫu phục vụ nghiên cứu và trình diễn. Mức nguy cơ thấp hoặc không có lời cảnh báo không xác nhận rằng đường đi an toàn. Khoảng cách theo mét là ước lượng của mô hình độ sâu. Giao diện và lời cảnh báo không hiển thị hay đọc số mét, chỉ dùng mức mô tả ("ở rất gần", "ở gần"…). Hệ số `depth.metric_scale` cần hiệu chỉnh cho từng camera (mục 9.2a). Khi thử nghiệm, nên quan sát tại chỗ hoặc trong khu vực được kiểm soát, có người hỗ trợ khi cần; không dùng kết quả để thay thế phương tiện hỗ trợ di chuyển đang có.
 
-**Cách đọc tài liệu:** người cài đặt lần đầu đọc từ mục 2 đến 6. Khi máy đã sẵn sàng, người vận hành có thể bắt đầu từ mục 7 và dùng bảng cuối tài liệu. Hướng dẫn kiến trúc và giải thích kỹ thuật chi tiết nằm trong [PHAN_TICH_DU_AN.md](PHAN_TICH_DU_AN.md).
+**Cách đọc tài liệu:** người cài đặt lần đầu đọc từ mục 2 đến 6. Khi máy đã sẵn sàng, người vận hành có thể bắt đầu từ mục 7 và dùng bảng cuối tài liệu. Kiến trúc và giải thích kỹ thuật chi tiết nằm trong [PHAN_TICH_DU_AN.md](PHAN_TICH_DU_AN.md); toàn bộ tham số dòng lệnh nằm trong [CLI.md](CLI.md).
 
 <a id="chuan-bi"></a>
 ## 2. Chuẩn bị trước khi cài đặt
@@ -47,12 +48,12 @@ Detection, depth và đánh giá nguy cơ tiếp tục hoạt động trong mọ
 Chuẩn bị:
 
 - Máy Mac Apple Silicon; cấu hình mục tiêu của đề tài là M1 với 16 GB bộ nhớ hợp nhất.
-- Webcam tích hợp hoặc camera ngoài được macOS nhận diện.
-- Loa hoặc thiết bị phát âm thanh đang hoạt động.
+- Webcam tích hợp, camera ngoài, hoặc iPhone dùng làm camera qua Continuity Camera (cấu hình đích của đề tài: iPhone đeo trước ngực, máy tính trong ba lô).
+- Loa hoặc tai nghe, và micro (cho câu hỏi bằng giọng nói).
 - Conda dành cho Apple Silicon và môi trường Python 3.10.
 - Mã nguồn dự án đã có trên máy.
 - Kết nối mạng cho lần cài thư viện, tải model và tải giọng đọc nếu máy chưa có.
-- Dung lượng đĩa cho môi trường Python và nhiều bộ trọng số. Repository chưa cung cấp số dung lượng tổng đã được xác minh; theo dõi dung lượng còn trống trong quá trình chuẩn bị.
+- Dung lượng đĩa: khoảng 6,5 GB cho các mô hình trong `models/weights/`, cộng thêm môi trường Python.
 
 Không cần CUDA. Nhánh PyTorch dùng MPS nếu khả dụng; backend VQA MLX dành cho Apple Silicon. Chạy trên Windows/Linux không phải đường sử dụng đầy đủ được hướng dẫn ở đây vì phần camera và TTS phụ thuộc macOS.
 
@@ -61,12 +62,12 @@ Không cần CUDA. Nhánh PyTorch dùng MPS nếu khả dụng; backend VQA MLX 
 Trên máy hiện tại, mở Terminal và chạy:
 
 ```bash
-cd /Users/lenhat/Do-An-Tot-Nghiep
+cd Do-An-Tot-Nghiep   # thay bằng đường dẫn nơi đã lưu mã nguồn
 pwd
 ls app.py requirements.txt configs
 ```
 
-Kết quả cần thấy là đường dẫn dự án và các tệp/thư mục nêu trên. Nếu dùng máy khác, thay đường dẫn sau `cd` bằng vị trí thực tế đã lưu mã nguồn.
+Kết quả cần thấy là đường dẫn dự án và các tệp/thư mục nêu trên.
 
 **Các lệnh bên dưới đều được chạy từ thư mục gốc này**, trừ khi được ghi khác. Chạy ở thư mục khác có thể khiến ứng dụng không đọc đúng YAML, weights hoặc âm thanh do nhiều đường dẫn là tương đối.
 
@@ -74,7 +75,7 @@ Kết quả cần thấy là đường dẫn dự án và các tệp/thư mục 
 
 Nếu đã có môi trường `ai-macbook`, dùng môi trường đó để kiểm tra trước. Không cần tạo lại hoặc nâng cấp tất cả thư viện chỉ để mở ứng dụng.
 
-Nếu cài trên máy mới, tạo môi trường riêng ở mục 3. Môi trường cũ của dự án từng gặp lỗi native MLX/nanobind khi chạy full pipeline; tạo môi trường mới chỉ giúp cô lập cài đặt, chưa phải cách sửa lỗi đã được chứng minh.
+Nếu cài trên máy mới, tạo môi trường riêng ở mục 3.
 
 <a id="cai-dat"></a>
 ## 3. Cài môi trường Python và thư viện
@@ -95,13 +96,13 @@ Cần kiểm tra:
 - Phiên bản dùng cho dự án là Python 3.10.
 - Kiến trúc Python nên là `arm64` trên Apple Silicon. Nếu hiện `x86_64`, kiểm tra lại bản Conda/Python đang chạy trước khi cài MLX.
 
-Nếu môi trường đã có nhưng Terminal chưa kích hoạt được, trên máy hiện tại có thể gọi trực tiếp:
+Nếu môi trường đã có nhưng Terminal chưa kích hoạt được, có thể gọi trực tiếp interpreter của môi trường, ví dụ với Anaconda cài ở `/opt/anaconda3`:
 
 ```bash
 /opt/anaconda3/envs/ai-macbook/bin/python --version
 ```
 
-Đường dẫn này chỉ đúng khi môi trường được cài tại vị trí đó. Trong các lệnh tiếp theo, có thể thay `python` bằng đường dẫn đầy đủ này.
+Trong các lệnh tiếp theo, có thể thay `python` bằng đường dẫn đầy đủ này.
 
 ### 3.2. Tạo môi trường mới khi chưa có
 
@@ -126,6 +127,8 @@ python -m pip check
 ```
 
 Dùng `python -m pip` giúp cài vào đúng interpreter đang sử dụng. `pip check` kiểm tra xung đột dependency được khai báo; kết quả không có lỗi chưa đủ bảo đảm mọi thư viện native tương thích khi chạy chung.
+
+> **Lưu ý scipy:** trên Python 3.10 phải giữ `scipy < 1.15` (đã ghim trong `requirements.txt`). Các bản 1.15.x không nạp được trên macOS 27 và làm EasyOCR, `mlx_vlm` hỏng mà không báo lỗi rõ ràng. Nếu lỡ nâng cấp, chạy `python -m pip install "scipy<1.15"`.
 
 ### 3.4. Cài MLX-VLM nếu sử dụng cấu hình VQA mặc định
 
@@ -155,14 +158,16 @@ Lệnh thực hiện các công việc sau:
 
 | Thành phần | Việc script thực hiện |
 |---|---|
-| YOLOv8n | Giữ file đã có, tìm bản sao tại một số thư mục backup, hoặc tải rồi đặt vào `models/weights/yolov8n.pt` |
-| Depth Anything V2 Small | Chuẩn bị processor và model trong `models/weights/huggingface/` |
+| YOLOv8s, YOLOv8n | Tải `yolov8s.pt` (mô hình phát hiện chính) và giữ/tải `yolov8n.pt` (dự phòng) vào `models/weights/` |
+| Depth Anything V2 | Chuẩn bị bản Metric-Indoor Small (mặc định, theo `depth.hf_repo_id`) và bản relative Small (để có thể chuyển lại) trong `models/weights/huggingface/` |
 | BLIP và MarianMT | Chuẩn bị model cho backend mô tả ảnh cũ, kể cả khi YAML đang chọn MLX |
 | PhoWhisper-small | Chuẩn bị `vinai/PhoWhisper-small` (~1 GB, BSD-3-Clause, theo `speech.model_name`) trong `models/weights/huggingface/` để nhận dạng câu hỏi VQA bằng giọng nói; ứng dụng chạy offline sau đó |
 | EasyOCR vi/en | Chuẩn bị model OCR dự phòng bằng Reader chạy CPU; Apple Vision không cần tải model riêng |
 | Âm thanh | Tạo lại `alert_high.wav`, `chime.wav`, `ready.wav` trong `assets/audio/` |
 
 Nếu đã tùy chỉnh các tệp WAV trên, sao lưu trước khi chạy vì script tạo lại chúng. Script hiện chưa có tùy chọn CLI riêng để chỉ tải depth hoặc chỉ tải OCR.
+
+**Mô hình nhận diện tiền** `models/weights/vnd_yolo11s.pt` (YOLO11s, 9 mệnh giá) **không** được script tải: mô hình này được huấn luyện ở dự án riêng *VND_Object_Detection* và chép thủ công vào `models/weights/`. Thiếu tệp này thì mọi chức năng khác vẫn chạy, riêng phím `M` báo "Chưa có mô hình nhận diện tiền".
 
 **Đọc từng dòng `[OK]` và `[FAIL]`.** Ở nhánh chuẩn bị cơ bản, một số hàm bắt lỗi rồi cho script chạy tiếp. Vì vậy dòng `[ALL DONE]` cuối cùng hoặc mã thoát 0 không có nghĩa tất cả model đều đã sẵn sàng.
 
@@ -188,7 +193,7 @@ vqa:
 ### 4.3. Kiểm tra tài nguyên local
 
 ```bash
-ls -lh models/weights/yolov8n.pt
+ls -lh models/weights/yolov8s.pt models/weights/yolov8n.pt models/weights/vnd_yolo11s.pt
 ls -lh assets/audio/alert_high.wav assets/audio/chime.wav assets/audio/ready.wav
 ls models/weights/qwen2_5_vl_3b_4bit
 ```
@@ -197,7 +202,7 @@ Với snapshot MLX, cần có `config.json`, trọng số `.safetensors` và cá
 
 Mọi model nằm trong `models/weights/` của dự án:
 
-- YOLO: `models/weights/yolov8s.pt` (dự phòng `yolov8n.pt`).
+- YOLO: `models/weights/yolov8s.pt` (dự phòng `yolov8n.pt`); nhận diện tiền: `models/weights/vnd_yolo11s.pt`.
 - MLX-VLM: `models/weights/qwen2_5_vl_3b_4bit/` (hoặc đường dẫn local đã cấu hình).
 - Depth, BLIP, MarianMT, PhoWhisper: `models/weights/huggingface/` (định dạng cache Hugging Face).
 - EasyOCR: `models/weights/easyocr/`.
@@ -213,7 +218,7 @@ SECOND_EYE_OFFLINE=1 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
 python app.py --source 0
 ```
 
-Trong lần kiểm tra này, lần lượt thử quan sát, `SPACE` và `Q`. Chỉ khởi động được cửa sổ chưa xác nhận OCR/VQA có model, vì hai nhóm này nạp chậm ở lần sử dụng đầu tiên.
+Trong lần kiểm tra này, lần lượt thử quan sát, `SPACE`, `Q` và `M`. Chỉ khởi động được cửa sổ chưa xác nhận VQA/nhận dạng giọng nói có model, vì hai nhóm này chỉ nạp ở lần sử dụng đầu tiên.
 
 Có thể ngắt mạng để thử lại sau khi chuẩn bị xong. Khi thiếu tài nguyên, dừng ứng dụng, kết nối mạng và chạy script chuẩn bị; sau đó khởi động lại. Không cần tắt chính sách offline trong ứng dụng chính để khắc phục thiếu model. Script tải chủ động bật quyền tải trong tiến trình của nó.
 
@@ -270,7 +275,7 @@ Công cụ sẽ thử import thư viện, kiểm tra MPS, giọng đọc, một 
 | Giọng Linh gọi được | Lệnh TTS thử không báo lỗi; vẫn cần nghe xác nhận đúng thiết bị âm thanh |
 | `[FAIL]` khi import | Xem lại dependency trong đúng môi trường Python |
 
-Script chưa kiểm tra đầy đủ snapshot MLX, OCR và mọi backend. Phần tìm YOLO còn dùng đường dẫn `~/Do-An-Tot-Nghiep`, nên nếu dự án ở nơi khác, cảnh báo thiếu weights có thể chỉ do đường dẫn kiểm tra không đúng. Đối chiếu lại bằng các lệnh ở mục 4.3.
+Script chưa kiểm tra đầy đủ snapshot MLX, OCR, mô hình tiền và mọi backend. Phần tìm YOLO chỉ kiểm tra `yolov8n.pt` tại `~/Do-An-Tot-Nghiep`, nên nếu dự án ở nơi khác, cảnh báo thiếu weights có thể chỉ do đường dẫn kiểm tra không đúng. Đối chiếu lại bằng các lệnh ở mục 4.3.
 
 <a id="khoi-dong"></a>
 ## 6. Khởi động ứng dụng
@@ -278,13 +283,13 @@ Script chưa kiểm tra đầy đủ snapshot MLX, OCR và mọi backend. Phần
 ### 6.1. Chạy thường ngày với webcam
 
 ```bash
-cd /Users/lenhat/Do-An-Tot-Nghiep
+cd Do-An-Tot-Nghiep
 conda activate ai-macbook
 SECOND_EYE_OFFLINE=1 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
 python app.py --source 0
 ```
 
-Ứng dụng in nguồn camera, thiết bị tính toán và đường dẫn YOLO. Sau bước nạp model, cửa sổ camera xuất hiện và chương trình có thể đọc lời chào.
+Ứng dụng in nguồn camera, thiết bị tính toán và đường dẫn YOLO. Camera được mở song song với việc nạp model nên cửa sổ hiện ra sớm; khi phát hiện và độ sâu đã cho dữ liệu hợp lệ, chương trình đọc lời báo sẵn sàng. Lần chạy đầu tiên, các câu cảnh báo được dựng sẵn thành clip âm thanh ở chế độ nền (khoảng 35 giây, lưu trong `assets/audio/tts_cache/`); trong lúc đó các câu chưa dựng xong được đọc bằng lệnh `say` nên chậm hơn một chút.
 
 Để kiểm tra đang nhận camera thật, đưa tay hoặc một vật vào khung hình và xác nhận ảnh thay đổi tương ứng. Không lấy riêng lời chào “sẵn sàng” hoặc cửa sổ còn mở làm bằng chứng tất cả model và camera đều khỏe. Nếu nhìn thấy `Dummy Cam`, nguồn hiện tại là ảnh giả lập.
 
@@ -294,7 +299,9 @@ python app.py --source 0
 python app.py --source 1
 ```
 
-Chỉ số camera phụ thuộc cách macOS/OpenCV nhận thiết bị; số 1 là ví dụ. Nếu không mở được, kiểm tra thiết bị đã kết nối, quyền truy cập và ứng dụng khác đang sử dụng camera.
+Chỉ số camera phụ thuộc cách macOS/OpenCV nhận thiết bị; số 1 là ví dụ. Với **iPhone qua Continuity Camera** (cấu hình đích của đề tài), iPhone và Mac cần cùng Apple ID, bật Wi-Fi và Bluetooth; iPhone thường xuất hiện ở chỉ số 1. Nếu không mở được, kiểm tra thiết bị đã kết nối, quyền truy cập và ứng dụng khác đang sử dụng camera.
+
+Camera được thu ở 1280×720 (`camera.capture_width/height`); phát hiện và độ sâu nhận vùng giữa thu về 640×480, còn khung đầy đủ được giữ cho nhận diện tiền. Nếu một lần đọc khung hình bị lỗi lẻ tẻ (iPhone thỉnh thoảng rớt một khung), ứng dụng thử đọc lại trên cùng kết nối trong 1 giây (`camera.read_fail_tolerance_sec`) rồi mới đóng và mở lại camera.
 
 ### 6.3. Chạy với video có sẵn
 
@@ -339,7 +346,7 @@ python app.py --help
 | Tham số | Ý nghĩa | Ví dụ |
 |---|---|---|
 | `--source` | Camera, video hoặc dummy; ghi đè nguồn trong YAML | `--source 0` |
-| `--weights` | File YOLO local; ghi đè đường dẫn trong YAML | `--weights models/weights/yolov8n.pt` |
+| `--weights` | File YOLO local; ghi đè đường dẫn trong YAML (mặc định `yolov8s.pt`) | `--weights models/weights/yolov8n.pt` |
 | `--device` | Thiết bị chung cho các thành phần có dùng tham số này | `--device mps` |
 | `--no-gui` | Không mở cửa sổ | `--no-gui` |
 | `--duration` | Thời lượng vòng chạy, tính bằng giây; dùng số dương | `--duration 30` |
@@ -354,18 +361,29 @@ python app.py --help
 1. Khởi động ứng dụng với webcam và đợi ảnh hiện ra.
 2. Bấm vào cửa sổ camera để cửa sổ nhận bàn phím.
 3. Hướng camera về khu vực muốn quan sát, giữ tương đối ổn định.
-4. Đưa một vật quen thuộc như ghế, chai hoặc cốc vào cảnh; không cần tiến sát để cố tạo cảnh báo.
+4. Đưa một vật quen thuộc như ghế hoặc người vào cảnh; không cần tiến sát để cố tạo cảnh báo.
 5. Quan sát bbox và nghe thông báo nếu hệ thống tạo cảnh báo phù hợp.
 
-Không phải mọi lớp được nhận diện đều thuộc nhóm phát cảnh báo. Một vật có bbox nhưng không có tiếng nói có thể do mức nguy cơ chưa đủ cao, không thuộc `alert_classes`, còn cooldown hoặc tác vụ âm thanh đã hết hạn. Không có âm thanh cũng có thể do camera/model/loa lỗi; kiểm tra Terminal khi kết quả khác kỳ vọng.
+Lời cảnh báo ngắn, chỉ gồm tên vật và hướng, ví dụ "ghế phía trước", "người bên trái". Vật được cảnh báo khi thuộc `alert_classes`, nằm trong hành lang đi lại hình thang ở giữa ảnh và phần gần nhất của vật trong khoảng **1,5 m**. Ngoài ra:
+
+- Vùng gần hơn 1 m trong hành lang mà YOLO không nhận ra (tường, cạnh tủ, quầy…) được cảnh báo là "vật cản".
+- Vật ở mức trung bình nhưng đang lại gần nhanh (bbox lớn nhanh) được nâng lên cảnh báo.
+- Vật mà YOLO nhận ra với độ tin cậy thấp được đọc là "vật cản" thay vì tên lớp.
+- Khi vật đã ra khỏi hành lang hoặc lùi xa (người dùng đã đi qua), câu cảnh báo đang đọc dở được dừng lại.
+
+Không phải mọi lớp được nhận diện đều thuộc nhóm phát cảnh báo. Một vật có bbox nhưng không có tiếng nói có thể do mức nguy cơ chưa đủ cao, không thuộc `alert_classes`, nằm ngoài hành lang hoặc còn cooldown (4 giây cho mỗi vật, 3,5 giây giữa hai cảnh báo). Không có âm thanh cũng có thể do camera/model/loa lỗi; kiểm tra Terminal khi kết quả khác kỳ vọng.
+
+Khi mất camera, hoặc độ sâu/phát hiện ngừng cho dữ liệu hợp lệ quá 3 giây, ứng dụng nói rõ "cảnh báo vật cản đang tạm ngừng", nhắc lại mỗi 10 giây và báo khi hoạt động trở lại. Không được hiểu sự im lặng là đường đi an toàn.
 
 ### 7.2. Đọc chữ bằng OCR
 
 1. Đặt tờ giấy hoặc nhãn trước camera, để chữ đủ lớn trong ảnh.
 2. Giữ giấy tương đối phẳng; tránh ánh sáng phản chiếu và che khuất chữ.
 3. Giữ camera ổn định, bấm vào cửa sổ rồi nhấn `SPACE` một lần.
-4. Chờ thông báo và kết quả đọc. Lần đầu có thể chậm hơn do nạp EasyOCR.
-5. Nếu ảnh bị báo mờ/tối/lóa, điều chỉnh vị trí và ánh sáng rồi thử lại khi tác vụ trước đã kết thúc.
+4. Chờ thông báo và kết quả đọc. Apple Vision đã được nạp sẵn lúc mở ứng dụng nên thường trả kết quả trong 0,1–0,6 giây.
+5. Ảnh bị nghi mờ/tối/lóa vẫn được đọc thử; ứng dụng chỉ hướng dẫn chụp lại khi không đọc ra chữ nào. Khi đó điều chỉnh vị trí và ánh sáng rồi nhấn `SPACE` lại.
+
+Apple Vision chạy trong một tiến trình phụ. Nếu một lần đọc quá 3 giây (`ocr.read_timeout_sec`), riêng lần đó dùng EasyOCR (chậm hơn, 0,5–7,6 giây), tiến trình Vision được khởi động lại cho lần sau; treo 3 lần liên tiếp thì chỉ dùng EasyOCR.
 
 OCR xử lý ảnh tại thời điểm yêu cầu, không liên tục đọc theo việc xoay camera sau đó. Trong một lần thử đầu, nên dùng một hoặc hai dòng chữ in rõ thay vì trang nhiều cột. Không có cơ chế xác nhận độ đúng của toàn bộ nội dung OCR; tên riêng, dấu tiếng Việt hoặc thứ tự đoạn có thể bị nhận sai.
 
@@ -375,7 +393,7 @@ Nếu hệ thống báo không phát hiện chữ, điều đó có nghĩa khôn
 
 1. Hướng camera về cảnh cần mô tả.
 2. Nhấn `Q` trong cửa sổ ứng dụng. Ứng dụng chọn chế độ VQA, đọc câu chuyển chế độ rồi phát tiếng bíp; HUD hiện `DANG NGHE...`.
-3. Sau khi tiếng bíp kết thúc (đừng nói đè lên bíp: 0,3 giây đầu dùng để đo tiếng ồn nền), nói câu hỏi, ví dụ “Phía trước có gì?” hoặc “Cái áo này màu gì?”. Ứng dụng tự ngừng nghe khi im lặng 1,2 giây sau khi đã nói, khi đủ 8 giây, hoặc khi không có tiếng nói trong 5 giây đầu. Muốn dừng sớm, nhấn `Q` lần nữa.
+3. Sau khi tiếng bíp kết thúc (đừng nói đè lên bíp: 0,3 giây đầu dùng để đo tiếng ồn nền), nói câu hỏi tự nhiên, ví dụ “Phía trước có gì vậy?” hoặc “Cái áo này màu gì?”. Từ đệm như “ờ”, “cho tôi hỏi”, “vậy”, “nhỉ” được tự bỏ đi trước khi gửi cho mô hình. Ứng dụng tự ngừng nghe khi im lặng 1,2 giây sau khi đã nói, khi đủ 8 giây, hoặc khi không có tiếng nói trong 5 giây đầu. Muốn dừng sớm, nhấn `Q` lần nữa.
 4. Ảnh được chụp lúc ngừng nghe. Ứng dụng đọc lại “Bạn hỏi: …” để kiểm tra đã nghe đúng chưa, rồi đọc câu trả lời dựa trên ảnh đó. Nghe sai thì nhấn `Q` và hỏi lại.
 5. Đối chiếu kết quả với cảnh thật khi thử nghiệm; ghi nhận trường hợp mô tả sai hoặc chỉ trả câu dự phòng.
 
@@ -386,21 +404,50 @@ Nhấn `S` hoặc `C` trong lúc nghe/nhận dạng để hủy; kết quả mu�
 | Không nghe thấy tiếng nói, hoặc nhận dạng ra chữ rỗng | “Không nghe rõ câu hỏi. Bấm Q và hỏi lại.” — không trả lời. Khi không nghe thấy tiếng nói, ứng dụng không gọi PhoWhisper vì trên im lặng model tự bịa ra cả câu |
 | Micro lỗi/chưa cấp quyền (bản ghi toàn số 0), thiếu model PhoWhisper, nhận dạng quá 15 giây | “Không dùng được micro hoặc nhận dạng giọng nói. Hệ thống sẽ mô tả phía trước.” rồi trả lời câu mặc định “Phía trước có gì?”; không đọc lại “Bạn hỏi” |
 
-Câu hỏi về việc có đi được không hoặc lối đi có trống/thông thoáng/an toàn không (ví dụ “Đường trống không?”) bị từ chối trước khi gọi model, vì VQA không được dùng để xác nhận đường đi an toàn.
+Một số câu hỏi được xử lý riêng trước khi gọi model:
+
+| Loại câu hỏi | Ứng dụng xử lý |
+|---|---|
+| Có đi được không, lối đi có trống/thông thoáng/an toàn không (ví dụ “Đường trống không?”, “Đi thẳng được không?”) | **Từ chối**, vì VQA không được dùng để xác nhận đường đi an toàn |
+| Yêu cầu đọc chữ (“Ghi gì vậy?”, “Đọc giúp tôi…”) | Hướng dẫn nhấn `SPACE` để dùng OCR, vì OCR đọc chữ chính xác hơn mô hình VQA |
+| Hỏi mệnh giá hoặc tiền thật/giả | Hướng dẫn nhấn `M` |
+| Câu hỏi cụ thể mà mô hình không trả lời được | “Chưa trả lời được câu hỏi này từ hình ảnh…” (không đọc danh sách vật không liên quan) |
+
+Câu trả lời của mô hình cũng được kiểm tra: câu khẳng định lối đi an toàn, câu quá dài, bị cắt giữa chừng hoặc không phải tiếng Việt đều bị loại và thay bằng câu dự phòng.
 
 Trên M1 (MPS, offline), PhoWhisper nhận dạng khoảng 0,7 giây mỗi câu khi đã nạp; lần nhấn `Q` đầu tiên mất khoảng 4,5 giây vì gồm cả nạp model. Cấu hình micro và ngưỡng nghe nằm ở mục 9.3a.
 
-Nếu VLM thiếu model, lỗi suy luận hoặc đầu ra không đạt giới hạn định dạng, ứng dụng có thể mô tả các vật thể đã nhận diện thay vì trả lời từ VLM. Một câu nói về vật thể chưa đủ chứng minh Qwen đã chạy thành công; xem Terminal để biết có thông báo fallback hay không.
+Với câu hỏi mô tả cảnh (“Phía trước có gì?”), nếu VLM thiếu model, lỗi suy luận hoặc đầu ra không đạt giới hạn định dạng, ứng dụng mô tả các vật thể đã nhận diện thay vì trả lời từ VLM. Mỗi câu hỏi có giới hạn 60 giây (kể cả lần nạp model đầu tiên, khoảng vài giây); câu trả lời thường mất 2–3 giây. Một câu nói về vật thể chưa đủ chứng minh Qwen đã chạy thành công; xem Terminal để biết có thông báo fallback hay không.
 
-### 7.4. Chuyển chế độ khi đang bận
+### 7.4. Nhận diện mệnh giá tiền
 
-Ứng dụng chỉ cho một worker OCR/VQA hoạt động tại một thời điểm. Bấm liên tiếp không tạo hàng đợi nhiều câu hỏi; yêu cầu mới có thể bị từ chối khi worker cũ chưa xong.
+1. Đưa một hoặc vài tờ tiền Việt Nam vào giữa khung hình, nơi đủ sáng, mặt tờ tiền hướng về camera.
+2. Giữ yên tay rồi nhấn `M`.
+3. Ứng dụng đọc tối đa 4 khung hình liên tiếp ở độ phân giải đầy đủ của camera và đọc kết quả.
 
-Trong OCR/VQA, cảnh báo HIGH không phát hoặc chen ngang. Kết thúc tác vụ vẫn giữ chế độ đó; bấm lại `SPACE`/`Q` để xử lý ảnh mới. Nhấn `C` bất kỳ lúc nào để dừng lời OCR/VQA, hủy kết quả chờ và chuyển về Cảnh báo ngay. Model cũ có thể vẫn tính toán đến khi worker thoát; kết quả đã hủy không được phát lại.
+| Tình huống | Ứng dụng nói |
+|---|---|
+| Ít nhất 2 khung cho cùng kết quả, không khung nào khác | Từng mệnh giá và tổng, ví dụ "Ba tờ: hai tờ một trăm nghìn, một tờ năm mươi nghìn. Tổng cộng hai trăm năm mươi nghìn đồng." |
+| Các khung cho kết quả khác nhau (tờ tiền bị che, tay rung) | "Kết quả chưa ổn định…": giữ yên tờ tiền và thử lại |
+| Không thấy tờ tiền nào | "Chưa nhận ra tờ tiền…" |
+| Thiếu tệp `models/weights/vnd_yolo11s.pt` | "Chưa có mô hình nhận diện tiền…" |
 
-### 7.5. Dừng lời nói và thoát
+Mô hình nhận 9 mệnh giá từ 1.000 đến 500.000 đồng. Ứng dụng **không** kiểm tra tiền thật hay giả. Mô hình được nạp và chạy thử ở chế độ nền khoảng 8 giây sau khi mở ứng dụng, nên lần nhấn `M` đầu tiên không phải chờ nạp.
 
-- Nhấn `S` để ngắt âm thanh hiện tại và hủy hiệu lực kết quả on-demand đang chờ. S giữ chế độ đang chọn: trong OCR/VQA, cảnh báo tiếp tục tắt; trong Cảnh báo, cảnh báo mới vẫn có thể phát sau đó.
+### 7.5. Cảnh báo khi đang đọc chữ, hỏi đáp hoặc đọc tiền
+
+Phát hiện vật cản và đánh giá nguy cơ vẫn chạy trong mọi chế độ. Khi đang ở chế độ đọc chữ, hỏi đáp hoặc đọc tiền:
+
+- Lời cảnh báo tạm tắt để kết quả được đọc trọn. Vật nguy cơ cao vẫn có **tiếng bíp kép** phát chồng lên giọng đọc mà không ngắt lời (`safety.on_demand_high_alert: earcon`). Câu thông báo chế độ là ví dụ "Chế độ đọc chữ, cảnh báo bằng tiếng bíp".
+- Khi đọc chữ và đọc tiền, "vật cản" chung, điện thoại, laptop và ti vi không gây tiếng bíp, vì người dùng cố ý cầm giấy/tờ tiền/điện thoại sát camera (`safety.reading_mode_ignore_classes`). Hỏi đáp không áp dụng danh sách này.
+- Đọc xong kết quả và loa im 8 giây (`safety.auto_return_warning_sec`), ứng dụng nói "Đã bật lại cảnh báo" và tự về chế độ Cảnh báo. Nhấn `C` để về ngay.
+- Mất camera hoặc độ sâu luôn được thông báo bằng lời.
+
+Ứng dụng chỉ cho một tác vụ theo yêu cầu chạy tại một thời điểm. Bấm phím khi tác vụ khác đang chạy thì ứng dụng nói "Đang xử lý, vui lòng chờ hoặc bấm C."; bấm liên tiếp không tạo hàng đợi. Nhấn `C` bất kỳ lúc nào để dừng lời đọc, huỷ kết quả chờ và chuyển về Cảnh báo ngay. Model cũ có thể vẫn tính toán đến khi worker thoát; kết quả đã huỷ không được phát lại. Mỗi tác vụ có giới hạn thời gian (đọc chữ 30 giây, hỏi đáp 60 giây); quá hạn thì ứng dụng báo và nhận yêu cầu mới.
+
+### 7.6. Dừng lời nói và thoát
+
+- Nhấn `S` để ngắt âm thanh hiện tại và huỷ hiệu lực kết quả đang chờ. `S` giữ chế độ đang chọn; sau đó ứng dụng vẫn tự về chế độ Cảnh báo khi loa im đủ 8 giây.
 - Sau khi nhấn `S`, model có thể còn tính toán trong nền; yêu cầu mới có thể chưa được nhận ngay.
 - Nhấn `ESC` để thoát từ cửa sổ. Đây là thao tác thoát được vòng lặp xử lý rõ ràng; không nên chỉ dựa vào nút đóng cửa sổ của macOS.
 - Khi chạy trong Terminal, `Ctrl+C` được vòng chạy chính xử lý để dừng. Nếu bị kẹt trong bước khởi tạo native, đường dừng có thể khác với lúc vòng chạy đã hoạt động.
@@ -415,9 +462,10 @@ Khi kết thúc bình thường, Terminal in `[AppRunner] Đã dừng toàn bộ
 | Nhãn HUD | Cách hiểu |
 |---|---|
 | `CANH BAO BAT` | Chế độ Cảnh báo đang bật; không xác nhận đường đi an toàn |
-| `OCR XU LY / SAN SANG` | Chế độ OCR đang xử lý hoặc sẵn sàng nhận ảnh mới; `CB TAT` là cảnh báo đang tắt |
-| `VQA XU LY / SAN SANG` | Chế độ VQA đang xử lý hoặc sẵn sàng nhận ảnh mới; `CB TAT` là cảnh báo đang tắt |
-| `TIN HIEU YEU` | Dữ liệu ghép detection/depth đang bị đánh dấu suy giảm hoặc cũ |
+| `OCR`, `VQA`, `TIEN` kèm `XU LY` / `SAN SANG` | Chế độ đọc chữ / hỏi đáp / đọc tiền đang xử lý hoặc sẵn sàng nhận ảnh mới |
+| `CB BIP` / `CB BAT` / `CB TAT` | Cách báo vật nguy cơ cao trong chế độ đó: tiếng bíp (mặc định), đọc bằng lời, hoặc tắt |
+| `CB BAT \| TIN HIEU YEU` | Chế độ Cảnh báo nhưng dữ liệu ghép phát hiện/độ sâu đang suy giảm hoặc cũ |
+| `HOI: …` | Câu hỏi vừa nghe được (không dấu) |
 | `DANG NGHE...` | Đang thu câu hỏi VQA qua microphone; nhấn `Q` để dừng sớm |
 | `DANG NOI` | Bộ âm thanh đang phát |
 | `DEPTH --` | HUD chưa có bản đồ depth để hiển thị; cần xem thêm log để biết nguyên nhân |
@@ -430,13 +478,15 @@ Vạch chia biểu thị trái, giữa, phải của **khung hình camera**. N�
 
 | Nhãn chính | Ý nghĩa sử dụng |
 |---|---|
-| `NGUY CO CAO` | Thuật toán đang đánh giá vật thể ở mức HIGH |
-| `CHU Y` | Thuật toán đang đánh giá ở mức MEDIUM |
-| `NGUY CO THAP` | Nhãn giao diện cho nhóm còn lại trong logic vẽ bbox hiện tại; không nên dùng nó để suy ra dữ liệu luôn hợp lệ |
+| `NGUY CO CAO` (đỏ) | Vật trong hành lang, phần gần nhất trong khoảng 1,5 m; có cảnh báo âm thanh. Banner phía trên ghi thêm hướng `TRAI` / `TRUNG TAM` / `PHAI` |
+| `TRUNG BINH` | Mức MEDIUM (đến 2,5 m); chỉ hiển thị, không phát âm thanh |
+| `NGUY CO THAP` | Mức LOW (đến 3,5 m); chỉ hiển thị |
+| `KHONG CANH BAO` (xám nhạt) | Vật nằm ngoài hành lang hoặc không thuộc nhóm cảnh báo |
+| `CHUA XAC DINH` (xám) | Dữ liệu không tin cậy (thiếu, cũ hoặc lệch thời gian giữa phát hiện và độ sâu); **không** được hiểu là an toàn |
 
-Trong contract còn có `UNDETERMINED` và `NO_ALERT`; HUD hiển thị nhãn theo mức nguy cơ và độ gần tương đối. Cảnh báo và HUD chỉ dùng các mức độ gần tương đối ("độ gần tương đối cao", "độ gần tương đối trung bình", "độ gần tương đối thấp", "ở xa", hoặc "chưa rõ"), tuyệt đối không suy đoán hoặc hiển thị khoảng cách theo mét (`~Xm`, `> 3m`) từ Depth Anything V2 relative depth.
+Sau mức nguy cơ, nhãn bbox ghi mức mô tả khoảng cách: `o rat gan`, `o gan`, `cach vai buoc`, `o xa`. Số mét được dùng trong tính toán nhưng không hiển thị và không đọc ra, vì đây chỉ là ước lượng. Hình thang ghi `VUNG XET VAT CAN` là hành lang đi lại dùng để xét vật cản.
 
-Bản đồ depth thu nhỏ giúp quan sát tương quan nông/sâu của mô hình; màu sắc và độ gần tương đối không cho biết tự động nơi nào có thể đi qua và không bảo đảm phát hiện mọi vật cản trong thực tế. Khi dữ liệu depth bị suy giảm (`DEGRADED`) hoặc quá cũ (`STALE`), hệ thống chuyển sang trạng thái không xác định (`UNDETERMINED`) và từ chối phát cảnh báo va chạm dựa trên dữ liệu không hợp lệ.
+Bản đồ depth thu nhỏ giúp quan sát tương quan nông/sâu của mô hình; màu sắc không cho biết tự động nơi nào có thể đi qua và không bảo đảm phát hiện mọi vật cản trong thực tế. Khi dữ liệu depth bị suy giảm (`DEGRADED`) hoặc quá cũ (`STALE`), hệ thống chuyển sang trạng thái không xác định (`UNDETERMINED`) và từ chối phát cảnh báo va chạm dựa trên dữ liệu không hợp lệ.
 
 <a id="cau-hinh"></a>
 ## 9. Thay đổi cấu hình
@@ -464,16 +514,38 @@ camera:
 
 audio:
   voice: "Linh"
-  speech_rate_wpm: 180
+  speech_rate_wpm: 200
 
 runtime:
   preview_width: 800
   preview_height: 600
 ```
 
-`180` là ví dụ giảm tốc độ đọc từ giá trị mặc định hiện tại `200`. Chọn theo khả năng nghe của người dùng và thử bằng một câu ngắn. Giá trị FPS camera là mục tiêu yêu cầu, không bảo đảm model xử lý được từng ấy frame mỗi giây.
+`200` là ví dụ giảm tốc độ đọc từ giá trị mặc định hiện tại `240` (240 giúp câu cảnh báo ngắn hơn, "ghế phía trước" từ 0,97 xuống 0,83 giây). Chọn theo khả năng nghe của người dùng và thử bằng một câu ngắn. Đổi giọng hoặc tốc độ thì ứng dụng tự dựng lại bộ clip cảnh báo ở lần chạy sau. Giá trị FPS camera là mục tiêu yêu cầu, không bảo đảm model xử lý được từng ấy frame mỗi giây.
 
 Có thể sửa `ui.show_depth_map` và `ui.show_spatial_guides` để thay đổi phần hiển thị tương ứng. Nếu chỉ muốn đổi camera trong một lần chạy, dùng `--source` để không cần sửa YAML.
+
+### 9.2a. Hiệu chỉnh khoảng cách cho camera
+
+Mô hình độ sâu ước lượng mét lệch theo từng camera. Mặc định `depth.metric_scale: 0.60` trong `configs/model_config.yaml` được hiệu chỉnh trên bộ dữ liệu NYU Depth V2. Với camera thật, đặt camera đối diện một mặt phẳng (tường, cửa tủ) ở các khoảng cách đã đo bằng thước:
+
+```bash
+python scripts/calibrate_depth.py --distance 1.0
+python scripts/calibrate_depth.py --distance 1.5
+python scripts/calibrate_depth.py --distance 2.0 --write
+```
+
+`--write` ghi hệ số vào YAML và giữ nguyên chú thích. Ngưỡng khoảng cách cảnh báo nằm trong `configs/fusion_rules.yaml` → `risk_fsm` (`distance_threshold_high_m: 1.5`, `medium 2.5`, `low 3.5`).
+
+### 9.2b. Cảnh báo trong chế độ đọc chữ, hỏi đáp, đọc tiền
+
+Trong `configs/app_config.yaml` → `safety`:
+
+| Khóa | Mặc định | Ý nghĩa |
+|---|---|---|
+| `on_demand_high_alert` | `earcon` | `earcon`: tiếng bíp song song, không ngắt kết quả; `speech`: đọc cảnh báo bằng lời, ngắt kết quả và dừng thu câu hỏi; `off`: tắt mọi cảnh báo tới khi nhấn `C` |
+| `auto_return_warning_sec` | `8` | Số giây loa im sau khi đọc xong kết quả trước khi tự về chế độ Cảnh báo; `0` = chỉ về khi nhấn `C` |
+| `reading_mode_ignore_classes` | `generic`, `cell phone`, `laptop`, `tv` | Các vật không gây cảnh báo khi đọc chữ và đọc tiền |
 
 ### 9.3. Chọn backend VQA
 
@@ -494,7 +566,7 @@ vqa:
 
 Chỉ sửa khóa `backend` đang có, không xóa các khóa còn lại. Muốn bật lại, đổi về `mlx_vlm` rồi khởi động lại.
 
-Nhánh MLX hiện giới hạn cứng cạnh ảnh tối đa 512 pixel và tối đa 64 token. Tăng YAML vượt các giá trị này không làm backend tăng giới hạn. Model được giữ lại sau lần dùng đầu; chọn `S` không đồng nghĩa giải phóng model khỏi RAM.
+Nhánh MLX hiện giới hạn cứng cạnh ảnh tối đa 512 pixel và tối đa 128 token (`vqa.mlx_vlm.max_tokens`). Tăng YAML vượt các giá trị này không làm backend tăng giới hạn. Model được giữ lại sau lần dùng đầu; chọn `S` không đồng nghĩa giải phóng model khỏi RAM.
 
 ### 9.3a. Câu hỏi bằng giọng nói
 
@@ -521,10 +593,10 @@ speech:
 |---|---|
 | `audio.enabled`, `audio.engine`, `audio.enable_chimes` | Chưa được áp dụng đầy đủ; không dùng để kỳ vọng tắt toàn bộ âm thanh |
 | `runtime.enable_preview` | Dùng CLI `--no-gui` để tắt cửa sổ |
-| `camera.buffer_size` và các khóa reconnect | Chưa được truyền từ YAML vào đầy đủ runtime |
+| `camera.buffer_size`, `camera.max_reconnect_attempts` | Chưa điều khiển runtime: bộ đệm luôn là 2 khung mỗi nhánh; camera được thử kết nối lại không giới hạn số lần, cách nhau `reconnect_delay_sec` |
 | Interval detection/depth | Không phải tất cả giá trị YAML đều điều khiển worker thực tế |
 | `ocr.engine`, `ocr.min_confidence`, các ngưỡng chất lượng OCR | Ứng dụng chính đọc từ YAML; Vision trên macOS, EasyOCR dự phòng khi Vision không khả dụng |
-| `risk_fsm.depth_threshold_*` | FSM hiện có ngưỡng viết trực tiếp trong mã |
+| `risk_fsm.depth_threshold_*` | Ngưỡng trên thang điểm 0–1; với độ sâu metric nên chỉnh `distance_threshold_*_m` (mét) thay vì các khoá này |
 | Device riêng của từng model | Chưa được sử dụng như bộ điều khiển độc lập cho từng model |
 | `ui.show_diagnostics` | Chưa điều khiển HUD như tên gọi gợi ý |
 
@@ -573,17 +645,17 @@ Phần này dành cho người cài đặt, phát triển hoặc chuẩn bị b�
 
 ### 11.1. Kiểm thử tự động
 
-Lệnh chuẩn của dự án trên máy hiện tại:
+Lệnh chuẩn của dự án (sau khi kích hoạt môi trường):
 
 ```bash
 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONPATH=. \
-  /opt/anaconda3/envs/ai-macbook/bin/python \
+  python \
   -m unittest discover -s tests -p "test_*.py" -v
 ```
 
-Trên máy khác, dùng đường dẫn Python của môi trường thực tế hoặc `python` sau khi kích hoạt môi trường. Khi thành công, unittest in tổng số test và `OK`. Nếu có `FAILED`, `ERROR` hoặc tiến trình bị abort, không xem suite là đã qua.
+Khi thành công, unittest in tổng số test và `OK`. Nếu có `FAILED`, `ERROR` hoặc tiến trình bị abort, không xem suite là đã qua.
 
-Ghi nhận từ lần chạy ngày 17/09/2026 trong phiên biên tập tài liệu phân tích: 21 test báo `ok`, sau đó suite dừng tại `test_full_pipeline_dummy`, mã thoát 134, với lỗi MLX/nanobind. Hướng dẫn này không khẳng định lỗi đó đã được sửa.
+Kết quả ngày 08/12/2026 trên MacBook Pro M1: **399 test, tất cả đạt** (khoảng 41 giây). Bộ test không cần camera, GPU hay mạng; các thành phần chỉ có trên Mac được mock khi chạy CI trên Ubuntu.
 
 Muốn kiểm tra riêng logic ưu tiên âm thanh:
 
@@ -689,11 +761,13 @@ Danh sách phiên bản là thông tin chẩn đoán của lần chạy; không 
 4. Thử `python scripts/inspect_environment.py` để xem có đọc được frame không.
 5. Dừng và chạy lại ứng dụng sau khi sửa quyền hoặc kết nối.
 
-Camera manager có thể chuyển sang dummy sau nhiều lần mở thất bại. Khi thấy `Dummy Cam`, ứng dụng không còn hiển thị quan sát thật. Việc chuyển này không phải đã khôi phục được camera.
+Camera thật bị mất **không** bị thay bằng ảnh giả lập: ứng dụng tiếp tục thử kết nối lại và nói "Mất tín hiệu camera…" (nhắc lại mỗi 10 giây) cho đến khi camera hoạt động trở lại. Chỉ thấy `Dummy Cam` khi chủ động chạy `--source dummy`.
+
+Với iPhone qua Continuity Camera, thỉnh thoảng một khung hình bị rớt; ứng dụng tự đọc lại trong 1 giây nên người dùng không nghe báo mất camera. Nếu mất kết nối kéo dài, kiểm tra iPhone đang khoá màn hình, nằm yên, gần Mac, và Wi-Fi/Bluetooth đều bật.
 
 ### 12.3. Thiếu YOLO hoặc depth
 
-**YOLO:** nếu báo không tìm thấy weights, kiểm tra đang ở thư mục gốc và chạy `ls -lh models/weights/yolov8n.pt`. Chuẩn bị lại bằng script khi có mạng hoặc truyền `--weights` đến file local đúng.
+**YOLO:** nếu báo không tìm thấy weights, kiểm tra đang ở thư mục gốc và chạy `ls -lh models/weights/yolov8s.pt models/weights/yolov8n.pt` (thiếu `yolov8s.pt` thì ứng dụng tự dùng `yolov8n.pt` có sẵn trong repo). Chuẩn bị lại bằng script khi có mạng hoặc truyền `--weights` đến file local đúng.
 
 **Depth:** nếu log báo thiếu cache/model, chạy bước chuẩn bị cơ bản bằng đúng tài khoản và môi trường. Ứng dụng có thể vẫn mở nhưng tạo depth không hợp lệ; không xem việc cửa sổ chạy được là đã sửa lỗi. Khởi động lại sau khi chuẩn bị.
 
@@ -713,13 +787,15 @@ Kiểm tra theo thứ tự:
 4. Terminal có báo thiếu đường dẫn, lỗi inference hoặc đầu ra bị loại vì giới hạn câu/token không?
 5. Nếu vừa bổ sung model hoặc sửa dependency, đã khởi động lại chưa?
 
-Không đổi `model_path` thành tên Hub repository để mong runtime tự tải. Adapter MLX yêu cầu thư mục local. Một câu đúng nhưng thiếu dấu kết thúc cũng có thể bị loại; tăng token trong YAML vượt 64 không thay đổi giới hạn cứng.
+Không đổi `model_path` thành tên Hub repository để mong runtime tự tải. Adapter MLX yêu cầu thư mục local. Một câu đúng nhưng thiếu dấu kết thúc cũng có thể bị loại; tăng token trong YAML vượt 128 không thay đổi giới hạn cứng.
+
+Nếu `mlx_vlm` hoặc EasyOCR bỗng không import được sau khi cài thêm thư viện, kiểm tra phiên bản scipy (`python -c "import scipy; print(scipy.__version__)"`): trên Python 3.10 phải nhỏ hơn 1.15 (mục 3.3).
 
 ### 12.6. Có hình nhưng không nghe tiếng
 
 Thử lần lượt `say` và `afplay` như mục 5.2. Kiểm tra âm lượng, thiết bị đầu ra, tên giọng và file WAV. Khi lệnh độc lập hoạt động, thử OCR với ảnh chữ rõ để tạo một nội dung có thể nghe được.
 
-Không phải mọi frame hay vật thể đều tạo lời nói. Trong OCR/VQA, phải nhấn `C` để bật lại cảnh báo vật cản. `S` chỉ dừng hiện tại và giữ chế độ; còn `audio.enabled: false` chưa phải cách tắt/bật âm thanh đáng tin cậy trong phiên bản này. Công cụ VQA riêng chạy với `--no-speech` thì chủ động không phát TTS.
+Không phải mọi frame hay vật thể đều tạo lời nói. Trong chế độ đọc chữ/hỏi đáp/đọc tiền, vật nguy cơ cao chỉ phát tiếng bíp; lời cảnh báo trở lại khi ứng dụng tự về chế độ Cảnh báo (loa im 8 giây) hoặc khi nhấn `C`. `S` chỉ dừng hiện tại và giữ chế độ; còn `audio.enabled: false` chưa phải cách tắt/bật âm thanh đáng tin cậy trong phiên bản này. Công cụ VQA riêng chạy với `--no-speech` thì chủ động không phát TTS.
 
 ### 12.7. Bấm phím không có tác dụng
 
@@ -731,9 +807,17 @@ Bấm vào cửa sổ camera để nó nhận bàn phím. Nếu đang chạy `--
 
 Không có cam kết thời gian phản hồi cố định cho M1 16 GB. Dùng `--device cpu` có thể giúp chẩn đoán một số vấn đề thiết bị, nhưng thường không phải cách tăng tốc và không chuyển MLX sang CPU theo tham số đó.
 
-### 12.9. Crash nanobind/MLX, mã thoát 134
+### 12.9. Nhận diện tiền luôn báo "chưa ổn định" hoặc "chưa nhận ra"
 
-Thông báo đã ghi nhận:
+- "Chưa có mô hình nhận diện tiền": thiếu `models/weights/vnd_yolo11s.pt` (mục 4.1).
+- "Kết quả chưa ổn định": các khung hình cho số tờ hoặc mệnh giá khác nhau. Giữ yên tờ tiền, không để ngón tay che mệnh giá, tách các tờ chồng lên nhau rồi nhấn `M` lại.
+- "Chưa nhận ra tờ tiền": đưa tờ tiền gần hơn, vào giữa khung hình, tránh ánh sáng loá trên mặt tờ tiền.
+
+Ứng dụng cố ý chỉ đọc khi chắc chắn; một lần báo "chưa ổn định" an toàn hơn một lần đọc sai mệnh giá.
+
+### 12.10. Crash nanobind/MLX, mã thoát 134
+
+Lỗi này đã gặp trong môi trường cũ (09/2026) và không tái hiện trong môi trường hiện tại. Thông báo đã ghi nhận:
 
 ```text
 Critical nanobind error: refusing to add duplicate key "cpu"
@@ -751,7 +835,7 @@ Chưa có tổ hợp phiên bản hoặc lệnh sửa một bước đã đượ
 
 Chuẩn bị model và giọng đọc khi còn mạng; chạy thử đầy đủ OCR/VQA offline ít nhất một lượt trên chính máy sẽ trình diễn. Chọn một camera và không mở đồng thời công cụ VQA riêng với ứng dụng chính.
 
-Chuẩn bị một chiếc ghế hoặc đồ vật quen thuộc, một tờ giấy có hai dòng chữ rõ và một cảnh đơn giản để mô tả. Đặt máy ở vị trí ổn định, thử loa, xác nhận nguồn là camera thật. Ghi lại lỗi còn tồn tại thay vì chỉ dựa vào một lần giao diện mở thành công.
+Chuẩn bị một chiếc ghế hoặc đồ vật quen thuộc, một tờ giấy có hai dòng chữ rõ, vài tờ tiền Việt Nam và một cảnh đơn giản để mô tả. Đặt máy ở vị trí ổn định, thử loa, xác nhận nguồn là camera thật. Ghi lại lỗi còn tồn tại thay vì chỉ dựa vào một lần giao diện mở thành công.
 
 ### 13.2. Trình tự trình diễn gợi ý
 
@@ -761,8 +845,10 @@ Chuẩn bị một chiếc ghế hoặc đồ vật quen thuộc, một tờ gi�
 | 2 | Đưa một vật quen thuộc vào trái/giữa/phải | Nhãn và hướng cập nhật; nhận diện có thể không thành công mọi lần |
 | 3 | Đưa tờ giấy vào khung và nhấn `SPACE` | Kết quả đọc hoặc thông báo chất lượng ảnh |
 | 4 | Đợi xong, nhấn `Q`, sau tiếng bíp hỏi “Phía trước có gì?” | Câu “Bạn hỏi: …” rồi câu trả lời; kiểm tra log để phân biệt model và fallback |
-| 5 | Nhấn `S` khi đang có lời đọc | Âm thanh dừng, yêu cầu cũ không phát lại kết quả muộn |
-| 6 | Nhấn `ESC` | Cửa sổ đóng và chương trình kết thúc |
+| 5 | Đưa hai tờ tiền khác mệnh giá vào khung và nhấn `M` | Đọc từng mệnh giá và tổng tiền |
+| 6 | Trong lúc đang đọc kết quả, có người bước vào trước camera | Tiếng bíp phát chồng lên giọng đọc, không ngắt lời; 8 giây sau khi đọc xong ứng dụng nói "Đã bật lại cảnh báo" |
+| 7 | Nhấn `S` khi đang có lời đọc | Âm thanh dừng, yêu cầu cũ không phát lại kết quả muộn |
+| 8 | Nhấn `ESC` | Cửa sổ đóng và chương trình kết thúc |
 
 Không cần tạo tình huống va chạm thật để chứng minh cảnh báo. Nếu cần minh họa bố cục mức HIGH/MEDIUM mà nhận diện trực tiếp không ổn định, dùng ảnh từ `render_hud_demo.py` và ghi rõ đó là dữ liệu minh họa.
 
@@ -770,7 +856,7 @@ Không cần tạo tình huống va chạm thật để chứng minh cảnh báo
 
 | Nhu cầu | Lệnh hoặc thao tác |
 |---|---|
-| Vào dự án | `cd /Users/lenhat/Do-An-Tot-Nghiep` |
+| Vào dự án | `cd Do-An-Tot-Nghiep` |
 | Kích hoạt môi trường | `conda activate ai-macbook` |
 | Chuẩn bị model cơ bản khi có mạng | `python scripts/download_models.py` |
 | Chuẩn bị MLX riêng | `python scripts/download_models.py --mlx-vlm` |
@@ -781,6 +867,8 @@ Không cần tạo tình huống va chạm thật để chứng minh cảnh báo
 | Thử riêng OCR với file ảnh | `python scripts/run_ocr_camera.py --image /duong/dan/anh.jpg` |
 | Đọc chữ trong ứng dụng chính | `SPACE` trong cửa sổ |
 | Hỏi về cảnh trong ứng dụng chính | `Q` trong cửa sổ, nói câu hỏi sau tiếng bíp; `Q` lần nữa để dừng nghe sớm |
+| Đọc mệnh giá tiền | `M` trong cửa sổ |
+| Hiệu chỉnh khoảng cách cho camera | `python scripts/calibrate_depth.py --distance 1.0` |
 | Về chế độ Cảnh báo | `C` trong cửa sổ ứng dụng chính |
 | Dừng lời/yêu cầu hiện tại | `S` trong cửa sổ; giữ chế độ hiện tại |
 | Thoát | `ESC` trong cửa sổ; `Ctrl+C` tại Terminal khi cần |
@@ -790,6 +878,6 @@ Không cần tạo tình huống va chạm thật để chứng minh cảnh báo
 <a id="xac-minh"></a>
 ## 14. Phạm vi xác minh của hướng dẫn
 
-Các lệnh, phím tắt, cấu hình và hành vi được đối chiếu với [app.py](app.py), [AppRunner](src/ui/app_runner.py), [SystemCoordinator](src/runtime/system_coordinator.py), [script tải model](scripts/download_models.py), [công cụ VQA camera](scripts/run_vqa_camera.py) và các script đánh giá. Liên kết nội bộ và cú pháp các đoạn lệnh được kiểm tra khi soạn tài liệu.
+Các lệnh, phím tắt, cấu hình và hành vi được đối chiếu ngày 08/12/2026 với [app.py](app.py), [AppRunner](src/ui/app_runner.py), [SystemCoordinator](src/runtime/system_coordinator.py), [HUDRenderer](src/ui/hud_renderer.py), [dịch vụ nhận diện tiền](src/currency/currency_service.py), [script tải model](scripts/download_models.py), ba tệp cấu hình trong `configs/` và các script đánh giá.
 
-Tài liệu này không ghi nhận một lần cài mới toàn bộ môi trường, tải lại model hay thử camera/loa thật. Kết quả full suite được dẫn ở mục 11 là lần chạy đã thực hiện ngày 17/09/2026 trong phiên biên tập tài liệu phân tích; lỗi native chưa được sửa trong công việc viết hướng dẫn. Khi triển khai trên máy khác, cần kiểm tra lại các bước vận hành thực tế và ghi rõ môi trường sử dụng.
+Ứng dụng đã được chạy thật trên MacBook Pro M1 với camera iPhone và loa thật (xem kết quả đo độ trễ và năng lượng trong [evaluation/BAO_CAO_TONG_HOP_KET_QUA.md](evaluation/BAO_CAO_TONG_HOP_KET_QUA.md)). Tài liệu này không ghi nhận một lần cài mới toàn bộ môi trường trên máy khác; khi triển khai trên máy khác, cần kiểm tra lại các bước vận hành thực tế và ghi rõ môi trường sử dụng.

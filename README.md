@@ -49,7 +49,7 @@
 
 ![Sơ đồ luồng hoạt động: camera cấp ảnh cho hai nhánh Detection và Depth chạy liên tục, sau đó đồng bộ để đánh giá rủi ro và phát cảnh báo; OCR, VQA và nhận diện tiền chỉ xử lý ảnh mới khi người dùng yêu cầu.](docs/architecture-flow.png)
 
-Nguồn sơ đồ: [docs/architecture-flow.dot](docs/architecture-flow.dot). Xuất lại bằng `dot -Tpng -Gdpi=120 docs/architecture-flow.dot -o docs/architecture-flow.png`.
+Hình được vẽ bằng [docs/ve_so_do_kien_truc.py](docs/ve_so_do_kien_truc.py) (`python docs/ve_so_do_kien_truc.py`), kèm bản vector [PDF](docs/architecture-flow.pdf) để chèn vào khoá luận.
 
 `app.py` đọc ba tệp cấu hình trong `configs/`, khởi tạo các thành phần và giao cho `SystemCoordinator` (`src/runtime/system_coordinator.py`) điều phối. Hệ thống gồm các luồng (thread) độc lập:
 

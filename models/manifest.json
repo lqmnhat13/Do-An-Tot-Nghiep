@@ -1,8 +1,20 @@
 {
   "project": "Do-An-Tot-Nghiep Multimodal Assistive System",
-  "version": "1.2.0",
-  "updated_at": "2026-10-23",
+  "version": "1.3.0",
+  "updated_at": "2026-12-08",
   "models": {
+    "yolov8s": {
+      "task": "object_detection",
+      "framework": "ultralytics",
+      "checkpoint": "models/weights/yolov8s.pt",
+      "source": "Ultralytics COCO pretrained (scripts/download_models.py)",
+      "license": "AGPL-3.0",
+      "classes_count": 80,
+      "filtered_classes_count": 24,
+      "alert_classes_count": 13,
+      "device": "mps",
+      "status": "active (configs/model_config.yaml detection.weights_path)"
+    },
     "yolov8n": {
       "task": "object_detection",
       "framework": "ultralytics",
@@ -13,7 +25,28 @@
       "filtered_classes_count": 24,
       "alert_classes_count": 13,
       "device": "mps",
-      "status": "active"
+      "status": "fallback (Git-tracked; used when yolov8s.pt is missing)"
+    },
+    "vnd_yolo11s": {
+      "task": "banknote_denomination_detection",
+      "framework": "ultralytics",
+      "checkpoint": "models/weights/vnd_yolo11s.pt",
+      "source": "YOLO11s fine-tuned on Vietnamese banknotes in the separate VND_Object_Detection project (copied manually, not downloaded)",
+      "classes": [
+        "1000",
+        "2000",
+        "5000",
+        "10000",
+        "20000",
+        "50000",
+        "100000",
+        "200000",
+        "500000"
+      ],
+      "license": "AGPL-3.0 (Ultralytics)",
+      "device": "mps",
+      "loading": "lazy, background warm-up 8 s after start",
+      "status": "active (key M, configs/model_config.yaml currency)"
     },
     "depth_anything_v2_metric_indoor_small": {
       "task": "monocular_metric_depth_estimation",
@@ -50,15 +83,24 @@
     "apple_vision_ocr": {
       "task": "ocr",
       "framework": "system_native (pyobjc Vision)",
-      "languages": ["vi", "en"],
+      "languages": [
+        "vi",
+        "en"
+      ],
       "license": "Apple Proprietary Built-in",
       "status": "active (default OCR engine: vision)"
     },
     "easyocr_vi": {
       "task": "vietnamese_ocr",
       "framework": "easyocr",
-      "languages": ["vi", "en"],
-      "checkpoints": ["models/weights/easyocr/craft_mlt_25k.pth", "models/weights/easyocr/latin_g2.pth"],
+      "languages": [
+        "vi",
+        "en"
+      ],
+      "checkpoints": [
+        "models/weights/easyocr/craft_mlt_25k.pth",
+        "models/weights/easyocr/latin_g2.pth"
+      ],
       "license": "Apache-2.0",
       "device": "mps",
       "status": "fallback (used when Apple Vision fails to load or to read)"
@@ -86,7 +128,9 @@
       "framework": "transformers",
       "hf_repo": "vinai/PhoWhisper-small",
       "location": "models/weights/huggingface (Hugging Face cache format)",
-      "languages": ["vi"],
+      "languages": [
+        "vi"
+      ],
       "license": "BSD-3-Clause",
       "device": "mps",
       "loading": "lazy, on demand (first voice question, key Q)",
