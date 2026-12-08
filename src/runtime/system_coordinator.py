@@ -160,8 +160,8 @@ class SystemCoordinator:
         self.audio_coordinator = audio_coordinator
         self.ocr_service = ocr_service or OCRService()
         self.vqa_service = vqa_service or VQAService()
-        # Nhận diện tiền dùng chung OCRService (chung tiến trình Vision, huỷ và dự phòng EasyOCR).
-        self.currency_service = currency_service or CurrencyService(self.ocr_service)
+        # Nhận diện tiền bằng YOLO11s phát hiện tờ tiền (nạp lười; thiếu model thì nói "chưa có mô hình").
+        self.currency_service = currency_service or CurrencyService()
         # Hỏi bằng giọng nói chỉ bật khi có đủ cả micro lẫn bộ nhận dạng.
         self.voice_recorder = voice_recorder
         self.transcriber = transcriber
@@ -229,6 +229,9 @@ class SystemCoordinator:
         self._last_valid_pair_time: Optional[float] = None
         self._health_problem: Optional[str] = None
         self._announced_problem: Optional[str] = None
+        # Chỉ luồng giám sát (_diagnose) đọc/ghi: camera đã mất, và lúc camera có lại.
+        self._camera_lost = False
+        self._camera_back_at: Optional[float] = None
         self._last_status_time = float("-inf")
 
     def is_on_demand_active(self) -> bool:
@@ -508,7 +511,21 @@ class SystemCoordinator:
         packet = self.camera_manager.get_latest_frame()
         if (not self.camera_manager.is_alive() or packet is None
                 or now - packet.timestamp_mono > self.CAMERA_TIMEOUT_SEC):
+            self._camera_lost = True
             return "camera"
+        # Camera vừa có lại: detection/depth cần chút thời gian mới ra cặp VALID. Vẫn coi là sự cố
+        # camera (không báo nhầm "độ sâu gián đoạn", không báo phục hồi sớm) tới khi có cặp VALID
+        # mới, tối đa watchdog.timeout_sec; quá hạn thì chẩn đoán bình thường bên dưới.
+        if self._camera_lost:
+            self._camera_lost = False
+            self._camera_back_at = now
+        if self._camera_back_at is not None:
+            if last_valid is not None and last_valid >= self._camera_back_at:
+                self._camera_back_at = None
+            elif now - self._camera_back_at < self.watchdog.timeout_sec:
+                return "camera"
+            else:
+                self._camera_back_at = None
         load_error = getattr(self.depth_estimator, "load_error", None)
         if isinstance(load_error, str) and load_error:
             return "depth"

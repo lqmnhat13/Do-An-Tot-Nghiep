@@ -16,6 +16,7 @@ from scripts.run_vqa_camera import VQACameraSession, build_parser
 from src.contracts.request import VQARequest
 from src.vqa.backend import MLXVLMBackend, LegacyCaptionBackend
 from src.vqa.formatting import VQA_UNAVAILABLE_ANSWER
+from src.vqa.question import UNANSWERED_TEXT
 from src.vqa.vqa_service import VQAService
 
 
@@ -60,7 +61,8 @@ class TestMLXVLM(unittest.TestCase):
         return VQARequest("mlx-test", self.frame, question)
 
     def assert_fallback(self, service):
-        result = service.answer(self.request(), self.context)
+        # Câu hỏi mô tả cảnh: model hỏng thì đọc danh sách vật detection.
+        result = service.answer(self.request("  Phía trước có gì?  "), self.context)
         self.assertTrue(result.success)
         self.assertIn("ghế bên trái", result.answer)
         self.assertTrue(result.answer.startswith("Trước mặt bạn phát hiện có:"), result.answer)
@@ -76,9 +78,9 @@ class TestMLXVLM(unittest.TestCase):
         self.load.assert_called_once_with(str(self.path.resolve()),
                                           local_files_only=True, trust_remote_code=False)
         self.assertEqual([c.args[2][-1]["content"] for c in self.template.call_args_list],
-                         ["  Ghế màu gì?  ", "Cửa ở đâu?"])
+                         ["Ghế màu gì?", "Cửa ở đâu?"])  # câu hỏi đã chuẩn hoá (bỏ khoảng trắng)
         self.assertEqual([c.args[2] for c in self.generate.call_args_list],
-                         ["formatted:  Ghế màu gì?  ", "formatted:Cửa ở đâu?"])
+                         ["formatted:Ghế màu gì?", "formatted:Cửa ở đâu?"])
         image = self.generate.call_args.kwargs["image"][0]
         self.assertEqual(image.size, (512, 256))
         self.assertEqual(image.getpixel((0, 0)), (30, 20, 10))
@@ -106,7 +108,8 @@ class TestMLXVLM(unittest.TestCase):
         self.assertIs(processor, self.load.return_value[1])
         self.assertEqual(config["model_type"], "qwen2_vl")
         self.assertEqual([m["role"] for m in messages], ["system", "user"])
-        self.assertEqual(messages[1]["content"], question)
+        # Nội dung câu hỏi giữ nguyên, chỉ gom khoảng trắng (không trộn chỉ dẫn vào câu hỏi).
+        self.assertEqual(messages[1]["content"], "Người này đang buồn và định đi đâu? Hãy đoán.")
         instructions = messages[0]["content"]
         for requirement in ("tiếng Việt", "một hoặc hai câu", "tối đa 25 từ", "nhìn thấy trực tiếp",
                             "cảm xúc", "ý định", "nghề nghiệp", "danh tính",
@@ -184,9 +187,19 @@ class TestMLXVLM(unittest.TestCase):
             text="Có một chiếc ghế.", generation_tokens=16)
         self.assert_fallback(self.service(max_tokens=16))
 
+    def test_specific_question_does_not_fall_back_to_unrelated_object_list(self):
+        """Đo thật: "Con mèo đang nằm ở đâu?" (ảnh không có mèo) -> model "Không xác định" -> app
+        từng đọc "phát hiện có: chai nước, bồn rửa", không liên quan và dễ hiểu nhầm."""
+        for output in ("Không xác định rõ từ ảnh.", "Chiếc ghế đang"):
+            with self.subTest(output=output):
+                self.generate.return_value = output
+                result = self.service().answer(self.request("con mèo đang nằm ở đâu"), self.context)
+                self.assertEqual(result.answer, UNANSWERED_TEXT)
+                self.assertNotIn("ghế", result.answer)
+
     def test_incomplete_output_without_context_uses_existing_fallback(self):
         self.generate.return_value = "Chiếc ghế đang"
-        result = self.service().answer(self.request())
+        result = self.service().answer(self.request("Phía trước có gì?"))
         self.assertTrue(result.success)
         self.assertEqual(result.answer, VQA_UNAVAILABLE_ANSWER)
 
@@ -212,11 +225,11 @@ class TestMLXVLM(unittest.TestCase):
         self.load.assert_called_once()
 
     def test_inference_failure_releases_lock_and_can_recover(self):
-        self.generate.side_effect = [RuntimeError("Metal error"), None, "", "recovered."]
+        self.generate.side_effect = [RuntimeError("Metal error"), None, "", "Đã phục hồi."]
         service = self.service()
         for _ in range(3):
             self.assert_fallback(service)
-        self.assertIn("recovered", service.answer(self.request()).answer)
+        self.assertIn("Đã phục hồi", service.answer(self.request()).answer)
         self.load.assert_called_once()
 
     def test_concurrent_requests_are_serialized_without_deadlock(self):

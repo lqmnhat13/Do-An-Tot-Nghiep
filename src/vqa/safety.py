@@ -111,13 +111,20 @@ class SafetyGuardrail:
     V_PATH = re.compile(
         r"\b(?:lối đi|lối|đường|hành lang|phía trước|trước mặt|trước chân|dưới chân|chỗ này)\b")
     V_YES_NO = re.compile(
-        r"\b(?:không|chưa|hông|hong|ko|chứ|nha|nhé|hả|hở|nhỉ|sao|ổn|ta|vậy)\s*\??\s*$")
+        r"\b(?:không|chưa|hông|hong|ko|chứ|nha|nhé|hả|hở|nhỉ|sao|ổn|ta|vậy|sao rồi|thế nào)\s*\??\s*$")
     # Hỏi xin phép/có-không cho câu có động từ di chuyển ("Đi siêu thị cần mang gì?" không bị chặn).
     # Câu hỏi về vật nguy hiểm: có/không hoặc "gì/nào"; không tính "đâu" ("bậc thang dẫn đến đâu?"
     # là câu mô tả) và không tính dấu "?" đơn thuần.
     V_HAZ_QUEST = re.compile(
         r"\b(?:không|chưa|hông|hong|ko|chứ|nha|nhé|hả|hở|nhỉ|sao|gì|nào|mấy|bao nhiêu|được|nổi)\b")
     V_ASK_MOVE = re.compile(r"\b(?:không|chưa|hông|hong|ko|chứ|nha|nhé|hả|hở|nhỉ|được|nổi)\b")
+    V_WH = re.compile(r"\b(?:gì|nào|đâu|mấy|ai|bao nhiêu)\b")
+    # Tiểu từ hỏi có/không thật sự ở cuối câu ("có gì không?", "đi được chưa?").
+    V_HARD_YES_NO = re.compile(r"\b(?:không|chưa|hông|hong|ko|chứ|sao|ổn|hả|hở|sao rồi|thế nào|ra sao)\s*\??\s*$")
+    # Chủ ngữ là chính lối đi (khác từ chỉ hướng "phía trước"): "Lối đi có gì vậy?" vẫn bị chặn.
+    V_WALKWAY = re.compile(r"\b(?:lối đi|lối|đường đi|hành lang|dưới chân|trước chân)\b")
+    # "Đi thẳng có gì?", "bước tới có cái gì vậy": hỏi điều gặp phải khi di chuyển.
+    V_MOVE_WHAT = re.compile(r"\bcó (?:gì|cái gì|những gì)\b")
     V_ATTRIBUTE = re.compile(r"\b(?:màu|làm bằng|chất liệu|hình dạng)\b")
     V_QUEST = re.compile(
         r"\?|\b(?:không|chưa|hông|hong|ko|chứ|nha|nhé|hả|hở|nhỉ|sao|gì|nào|đâu|mấy|bao nhiêu|"
@@ -199,13 +206,19 @@ class SafetyGuardrail:
         if reading:
             return False
         # b. Hỏi di chuyển (không phải hỏi về người/xe khác đang đi).
-        if move and self.V_ASK_MOVE.search(normalized) and not self.V_THIRD.search(normalized):
+        if (move and (self.V_ASK_MOVE.search(normalized) or self.V_MOVE_WHAT.search(normalized))
+                and not self.V_THIRD.search(normalized)):
             return True
         # c. Hỏi có vướng/cản/bậc/trơn/nguy hiểm không (không tính hỏi màu/chất liệu: "Cầu thang màu gì?").
         if ((collide or hazard or dist) and self.V_HAZ_QUEST.search(normalized)
                 and not self.V_ATTRIBUTE.search(normalized)):
             return True
         # d. Hỏi lối đi dạng có/không ("Đường đi ngon lành không?"), trừ câu đếm/nhận diện người.
+        #    "Phía trước có gì vậy/nhỉ?" là câu hỏi mô tả (từ để hỏi + tiểu từ mềm), không phải
+        #    có/không: đo 2026-12-07, đây là cách nói tự nhiên nhất của câu hỏi chính và từng bị chặn.
+        if (self.V_WH.search(normalized) and not self.V_HARD_YES_NO.search(normalized)
+                and not self.V_WALKWAY.search(normalized)):
+            return False
         return bool(self.V_PATH.search(normalized) and self.V_YES_NO.search(normalized)
                     and not self.V_PEOPLE_COUNT.search(normalized)
                     and not self.V_SUGAR.search(normalized))

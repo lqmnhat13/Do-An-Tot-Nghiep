@@ -1,4 +1,4 @@
-"""Nhận diện mệnh giá tiền Việt Nam từ chữ OCR: không bao giờ đoán khi bằng chứng yếu/mâu thuẫn."""
+"""Nhận diện tiền Việt Nam bằng YOLO (phím M): đọc nhiều tờ + tổng, không đoán khi chưa chắc."""
 import threading
 import time
 import unittest
@@ -9,111 +9,80 @@ import numpy as np
 from src.audio.audio_coordinator import AudioCoordinator
 from src.audio.tts_engine import TTSEngine
 from src.contracts.frame_packet import FramePacket
-from src.contracts.request import OCRResult
+from src.currency.banknote_detector import BanknoteDetector, BanknoteModelUnavailable
 from src.currency.currency_service import (
-    MIXED_TEXT, UNCLEAR_TEXT, CurrencyService, parse_banknote_text, spoken_text)
+    UNAVAILABLE_TEXT, UNCLEAR_TEXT, UNSTABLE_TEXT, BanknoteReading, CurrencyService, number_to_words,
+    reading_from_detections, spoken_text)
 from src.fusion.alert_aggregator import AlertAggregator
 from src.runtime.system_coordinator import MODE_ANNOUNCEMENTS, SystemCoordinator
 from src.vqa.safety import SafetyGuardrail
 
 
-class TestParseBanknoteText(unittest.TestCase):
-    def assertReads(self, text, denomination):
-        reading = parse_banknote_text(text)
-        self.assertEqual(reading.status, "OK", f"{text!r} -> {reading}")
-        self.assertEqual(reading.denomination, denomination)
+class FakeDetector:
+    """Trả lần lượt danh sách (mệnh giá, tin cậy) cho mỗi khung; phần tử là Exception thì ném ra."""
 
-    def assertUnclear(self, text):
-        reading = parse_banknote_text(text)
-        self.assertEqual(reading.status, "UNCLEAR", f"{text!r} -> {reading}")
-        self.assertIsNone(reading.denomination)
+    def __init__(self, outputs, gate=None, entered=None):
+        self.outputs = list(outputs)
+        self.calls = 0
+        self.gate, self.entered = gate, entered
 
-    # Chuỗi Vision đọc thật từ ảnh chụp tiền (Wikimedia Commons), giữ nguyên lỗi dấu/ký tự.
-    def test_real_vision_outputs(self):
-        # Tờ 100.000 mặt trước, khung 640x480: chữ mệnh giá bị đọc thiếu, chỉ còn số + dấu hiệu tờ tiền.
-        self.assertReads("CỘNG HOA XÃ HỘI CHỦ NGHĨA VIỆT NAM 100000 MỘI TR NGHIN WD 20123707", 100000)
-        self.assertReads("302012902 CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM 100.000 MỘT TR NGHÌN L100 WD 20123707",
-                         100000)
-        # Tờ 200.000: chữ sai dấu ("ĐÓNG", "TRAM").
-        self.assertReads("200.000 HAI TRAM NGHÌN ĐÓNG 200 00/", 200000)
-        # Xấp tờ 500.000 mặt sau: có chữ in ngược "A00005", "5000m" (không được thành 5.000).
-        self.assertReads("NĂM TRĂM NGHÌN ĐỒNG NĂM TRĂM NGHÌN ĐỒNG A00005 ĐNỌG NỊHON TA TAN 5000m "
-                         "NĂM TRĂM NGHÌN ĐÔNG NGÂN HÀNG NHÀ NƯỚC VIỆT NAM 500000 NĂM TRĂM NGHÌN ĐỒNG", 500000)
+    def detect(self, image):
+        if self.entered is not None:
+            self.entered.set()
+        if self.gate is not None:
+            self.gate.wait(timeout=5)
+        item = self.outputs[min(self.calls, len(self.outputs) - 1)]
+        self.calls += 1
+        if isinstance(item, Exception):
+            raise item
+        return item
 
-    def test_every_denomination_by_words(self):
-        cases = {"MỘT NGHÌN ĐỒNG": 1000, "HAI NGHÌN ĐỒNG": 2000, "NĂM NGHÌN ĐỒNG": 5000,
-                 "MƯỜI NGHÌN ĐỒNG": 10000, "HAI MƯƠI NGHÌN ĐỒNG": 20000, "NĂM MƯƠI NGHÌN ĐỒNG": 50000,
-                 "MỘT TRĂM NGHÌN ĐỒNG": 100000, "HAI TRĂM NGHÌN ĐỒNG": 200000,
-                 "NĂM TRĂM NGHÌN ĐỒNG": 500000, "HAI MƯƠI NGÀN ĐỒNG": 20000}
-        for text, value in cases.items():
-            with self.subTest(text=text):
-                self.assertReads(text, value)
 
-    def test_numbers_need_banknote_context(self):
-        self.assertReads("NGÂN HÀNG NHÀ NƯỚC VIỆT NAM 50.000", 50000)
-        self.assertReads("50 000 ĐỒNG", 50000)
-        # Bảng giá / số đứng một mình: không coi là tờ tiền.
-        self.assertUnclear("100.000")
-        self.assertUnclear("Giá 100.000đ")
-        self.assertUnclear("Áo thun 200.000 VNĐ")
+class TestNumberToWords(unittest.TestCase):
+    def test_readings(self):
+        cases = {0: "không", 5000: "năm nghìn", 15000: "mười lăm nghìn", 21000: "hai mươi mốt nghìn",
+                 105000: "một trăm linh năm nghìn", 150000: "một trăm năm mươi nghìn",
+                 1000000: "một triệu", 1050000: "một triệu không trăm năm mươi nghìn",
+                 1205000: "một triệu hai trăm linh năm nghìn", 2: "hai", 3: "ba"}
+        for n, words in cases.items():
+            with self.subTest(n=n):
+                self.assertEqual(number_to_words(n), words)
 
-    def test_small_numbers_alone_need_two_sightings(self):
-        # Số nhỏ dễ trùng năm in/ký hiệu: một lần thấy chưa đủ, hai lần hoặc có chữ mệnh giá thì được.
-        self.assertUnclear("NGÂN HÀNG NHÀ NƯỚC VIỆT NAM 2000")
-        self.assertReads("NGÂN HÀNG NHÀ NƯỚC VIỆT NAM 2000 2000", 2000)
-        self.assertReads("2000 HAI NGHÌN ĐỒNG", 2000)
 
-    def test_viet_nam_and_ngan_hang_are_not_denomination_words(self):
-        self.assertUnclear("NGÂN HÀNG NHÀ NƯỚC VIỆT NAM NGHÌN ĐỒNG")
-        self.assertUnclear("VIET NAM NGHIN DONG")
-
-    def test_serials_and_glued_numbers_ignored(self):
-        self.assertUnclear("QB 20000123 ĐỒNG")
-        self.assertUnclear("ĐỒNG 5000m A00005 L100 200 00/")
-        self.assertUnclear("ĐỒNG 1000000")  # không phải mệnh giá đang lưu hành
-        self.assertUnclear("ĐỒNG 5000~ 5000- 5000/ /5000")  # mảnh số bị che, dính ký hiệu
-
-    def test_stack_of_notes_with_truncated_numbers_is_mixed(self):
-        """Chuỗi OCRService đọc thật từ ảnh xấp tờ 500.000 xoè: có mảnh số bị cắt ("50000.")."""
-        text = ("A00005. 5000m NGHÌN ĐÔNG NĂM TRĂM NGHÌN ĐỒNG NĂM TRĂM. NGÂN HÀNG NHÀ NƯỚC VIỆT NAM. "
-                "500000. 500000 5000~. 000S anos. 500 500. 900005. 1000002 NĂM TRĂM NGHÌN ĐỒNG. "
-                "50000. NĂM TRĂM NGHÌN ĐỒNG. 5000-. 000005.")
-        reading = parse_banknote_text(text)
-        self.assertEqual(reading.status, "MIXED")  # an toàn: bảo đưa từng tờ, không đoán
-        self.assertEqual(reading.denominations, (50000, 500000))
-
-    def test_conflicting_denominations_are_mixed(self):
-        reading = parse_banknote_text("MỘT TRĂM NGHÌN ĐỒNG HAI TRĂM NGHÌN ĐỒNG")
-        self.assertEqual(reading.status, "MIXED")
-        self.assertEqual(reading.denominations, (100000, 200000))
-        self.assertIsNone(reading.denomination)
-        self.assertEqual(parse_banknote_text("NĂM TRĂM NGHÌN ĐỒNG 5000 5000").status, "MIXED")
-
-    def test_nothing_readable(self):
-        for text in ("", "Không phát hiện thấy chữ trong ảnh.", "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM"):
-            self.assertUnclear(text)
+class TestReadings(unittest.TestCase):
+    def test_from_detections_sorted_and_empty(self):
+        r = reading_from_detections([(50000, .9), (100000, .8), (50000, .7)])
+        self.assertEqual((r.status, r.denominations, r.total), ("OK", (100000, 50000, 50000), 200000))
+        self.assertIsNone(r.denomination)  # nhiều tờ
+        self.assertEqual(reading_from_detections([]).status, "UNCLEAR")
 
     def test_spoken_text(self):
-        self.assertEqual(spoken_text(parse_banknote_text("MỘT TRĂM NGHÌN ĐỒNG")), "Một trăm nghìn đồng.")
-        self.assertEqual(spoken_text(parse_banknote_text("")), UNCLEAR_TEXT)
-        self.assertEqual(spoken_text(parse_banknote_text("MỘT NGHÌN ĐỒNG HAI NGHÌN ĐỒNG")), MIXED_TEXT)
+        self.assertEqual(spoken_text(BanknoteReading("OK", (100000,))), "Một trăm nghìn đồng.")
+        self.assertEqual(spoken_text(BanknoteReading("OK", (100000, 100000))),
+                         "Hai tờ một trăm nghìn. Tổng cộng hai trăm nghìn đồng.")
+        self.assertEqual(spoken_text(BanknoteReading("OK", (100000, 100000, 50000))),
+                         "Ba tờ: hai tờ một trăm nghìn, một tờ năm mươi nghìn. "
+                         "Tổng cộng hai trăm năm mươi nghìn đồng.")
+        self.assertEqual(spoken_text(BanknoteReading("UNCLEAR")), UNCLEAR_TEXT)
+        self.assertEqual(spoken_text(BanknoteReading("UNSTABLE")), UNSTABLE_TEXT)
+        self.assertEqual(spoken_text(BanknoteReading("UNAVAILABLE")), UNAVAILABLE_TEXT)
         self.assertNotIn("100", " ".join(CurrencyService.spoken_texts()))  # đọc bằng chữ, dựng sẵn clip
 
 
 class TestCurrencyService(unittest.TestCase):
-    def test_uses_ocr_text_and_ignores_failed_reads(self):
-        ocr = MagicMock()
-        ocr.process.return_value = OCRResult("r", True, "HAI TRĂM NGHÌN ĐỒNG", latency_sec=.2)
-        service = CurrencyService(ocr)
-        result = service.recognize(np.zeros((8, 8, 3), np.uint8), request_id="r")
+    def test_single_image_and_model_failures(self):
+        service = CurrencyService(FakeDetector([[(200000, .9)]]))
+        result = service.recognize(np.zeros((8, 8, 3), np.uint8))
         self.assertEqual(result.text, "Hai trăm nghìn đồng.")
         self.assertEqual(result.reading.denomination, 200000)
-        # OCR lỗi/chất lượng kém: thông báo của OCR không được phân tích như chữ trên tiền.
-        ocr.process.return_value = OCRResult("r", False, "Ảnh quá tối 100.000 ĐỒNG", latency_sec=.1)
-        self.assertEqual(service.recognize(np.zeros((8, 8, 3), np.uint8)).text, UNCLEAR_TEXT)
-        ocr.process.return_value = OCRResult("r", False, "Đã huỷ đọc chữ.", latency_sec=.1,
-                                             error_message="cancelled")
-        self.assertTrue(service.recognize(np.zeros((8, 8, 3), np.uint8)).cancelled)
+        # Thiếu model / suy luận lỗi: không đoán, báo chưa có mô hình.
+        for exc in (BanknoteModelUnavailable("thiếu tệp"), RuntimeError("MPS lỗi")):
+            service = CurrencyService(FakeDetector([exc]))
+            self.assertEqual(service.recognize(np.zeros((8, 8, 3), np.uint8)).text, UNAVAILABLE_TEXT)
+
+    def test_missing_weights_file_is_unavailable(self):
+        service = CurrencyService(BanknoteDetector(weights_path="khong_co/vnd.pt"))
+        self.assertEqual(service.recognize(np.zeros((8, 8, 3), np.uint8)).reading.status, "UNAVAILABLE")
 
 
 class TestMoneyMode(unittest.TestCase):
@@ -122,21 +91,16 @@ class TestMoneyMode(unittest.TestCase):
         self.engine.is_speaking.return_value = False
         self.audio = AudioCoordinator(self.engine)
         self.audio.wait_until_idle = MagicMock(return_value=True)
-        self.ocr = MagicMock()
         self.release = threading.Event()
         self.entered = threading.Event()
-
-        def ocr_process(req):
-            self.entered.set()
-            self.release.wait(timeout=5)
-            return OCRResult(req.request_id, True, "NĂM MƯƠI NGHÌN ĐỒNG", latency_sec=.1)
-        self.ocr.process.side_effect = ocr_process
+        detector = FakeDetector([[(50000, .9)]], gate=self.release, entered=self.entered)
         camera = MagicMock()
         camera.get_latest_frame.side_effect = lambda: FramePacket(
             1, "t", np.zeros((8, 8, 3), np.uint8), (8, 8), time.monotonic())
         self.system = SystemCoordinator(camera, MagicMock(), MagicMock(), MagicMock(), MagicMock(),
                                         MagicMock(), AlertAggregator(MagicMock()), self.audio,
-                                        self.ocr, MagicMock())
+                                        MagicMock(), MagicMock(),
+                                        currency_service=CurrencyService(detector))
 
     def tearDown(self):
         self.release.set()
@@ -163,7 +127,6 @@ class TestMoneyMode(unittest.TestCase):
         self.assertTrue(self.system.trigger_currency())
         self.assertTrue(self.entered.wait(timeout=2))
         self.system.enter_warning_mode()
-        self.ocr.cancel.assert_called()
         self.release.set()
         self.system._on_demand_thread.join(timeout=2)
         self.assertNotIn("Năm mươi nghìn đồng.", self.texts())

@@ -25,6 +25,7 @@ from src.fusion.alert_aggregator import AlertAggregator
 from src.audio.tts_engine import TTSEngine
 from src.audio.audio_coordinator import AudioCoordinator
 from src.ocr.ocr_service import OCRService
+from src.currency.banknote_detector import BanknoteDetector
 from src.currency.currency_service import CurrencyService
 from src.ocr.image_quality import ImageQualityChecker
 from src.vqa.vqa_service import VQAService
@@ -92,8 +93,12 @@ def main():
         reconnect_delay_sec=float(app_cfg.get("camera", {}).get("reconnect_delay_sec", 2.0)),
         max_reconnect_attempts=int(app_cfg.get("camera", {}).get("max_reconnect_attempts", 5)),
         capture_width=app_cfg.get("camera", {}).get("capture_width"),
-        capture_height=app_cfg.get("camera", {}).get("capture_height")
+        capture_height=app_cfg.get("camera", {}).get("capture_height"),
+        read_fail_tolerance_sec=float(app_cfg.get("camera", {}).get("read_fail_tolerance_sec", 1.0))
     )
+    # Mở camera ngay, song song với nạp model (iPhone Continuity Camera mất ~2 s để mở).
+    # SystemCoordinator.start() gọi lại start() thì không làm gì.
+    camera.start()
 
     # 2. Detection & Tracking
     class_filter = ClassFilter(
@@ -198,6 +203,18 @@ def main():
         mlx_vlm_config=vqa_cfg.get("mlx_vlm", {})
     )
 
+    # Phím M: YOLO nhận diện tờ tiền, nạp và chạy thử ở nền (lần đầu trên MPS ~2,5 s).
+    currency_cfg = model_cfg.get("currency", {}) or {}
+    currency_service = CurrencyService(BanknoteDetector(
+        weights_path=currency_cfg.get("weights_path", "models/weights/vnd_yolo11s.pt"),
+        device=currency_cfg.get("device", device),
+        confidence_threshold=float(currency_cfg.get("confidence_threshold", 0.5)),
+        iou_threshold=float(currency_cfg.get("iou_threshold", 0.45)),
+        input_size=int(currency_cfg.get("input_size", 640))),
+        min_agree=int(currency_cfg.get("min_agree_frames", 2)))
+    # Chạy thử muộn để không tranh GPU với detection/depth lúc vừa khởi động.
+    currency_service.warm_up(delay_sec=float(currency_cfg.get("warm_up_delay_sec", 8.0)))
+
     # Hỏi VQA bằng giọng nói: PhoWhisper chỉ nạp ở lần bấm Q đầu tiên (lazy).
     voice_recorder, transcriber = build_speech_components(model_cfg, device)
 
@@ -217,6 +234,7 @@ def main():
         watchdog_timeout_sec=float(app_cfg.get("runtime", {}).get("watchdog_timeout_sec", 3.0)),
         voice_recorder=voice_recorder,
         transcriber=transcriber,
+        currency_service=currency_service,
         # Cảnh báo HIGH ở OCR/VQA/tiền: earcon (mặc định) | speech | off. Khoá cũ
         # high_alerts_in_on_demand (true -> speech, false -> off) vẫn được đọc nếu còn.
         on_demand_high_alert=safety_cfg.get("on_demand_high_alert") or (

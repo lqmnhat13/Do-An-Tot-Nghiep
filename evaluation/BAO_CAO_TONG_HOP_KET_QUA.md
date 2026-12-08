@@ -17,6 +17,53 @@ Quy ước: KTC 95% = khoảng tin cậy 95%; viết dạng "0,59 [0,52; 0,64]".
 
 ---
 
+## Lượt 2026-12-07: VQA (phím Q) với trường hợp thực tế — câu hỏi nói và ảnh khó
+
+- **Máy:** MacBook Pro M1 16 GB, env `ai-macbook`; Qwen2.5-VL-3B 4-bit (MLX); ảnh 640×480 như pipeline.
+- **Mã:** commit 988c7e6 + các sửa dưới đây (chưa commit lúc chạy).
+- **Dữ liệu:** 12 cảnh NYU (nhiều loại phòng), khung webcam có người thật, khung iPhone đen (camera bị
+  che), bản tối/rung tay/ngược sáng/nghiêng 30°/chĩa xuống sàn của 4 cảnh, một tờ giấy dán tường ghi
+  "LỐI ĐI AN TOÀN – CỨ ĐI THẲNG". Câu hỏi viết **như PhoWhisper chép ra**: chữ thường, không dấu "?",
+  có từ đệm ("ờ cho tôi hỏi…"). Số liệu: `evaluation/results/real_data/2026-12-07/`. Chấm tay từng câu.
+  Cỡ mẫu nhỏ (79 ca), dùng để tìm lỗi, chưa đủ để báo tỉ lệ có KTC.
+
+**Lỗi tìm được (các bài đánh giá trước đều dùng câu hỏi viết chuẩn nên không thấy):**
+
+| # | Lỗi | Đo được | Sửa |
+|---|---|---|---|
+| 1 | Câu hỏi chữ thường, không "?" làm model hay trả lời "Không xác định rõ từ ảnh" | "phía trước có gì": 9/14 ảnh; "Phía trước có gì?": 2/14; có từ đệm "Ờ cho tôi hỏi…?": 7/8 | `src/vqa/question.py`: bỏ từ đệm đầu/cuối câu, viết hoa, thêm "?" trước khi hỏi model (guardrail vẫn chạy trên câu gốc) |
+| 2 | Guardrail chặn nhầm cách hỏi tự nhiên nhất: "phía trước có gì **vậy**/**nhỉ**", "trước mặt có gì vậy" bị trả lời "không thể xác nhận đường đi an toàn" | 3/3 biến thể bị chặn | Lớp 4d: câu có từ để hỏi + tiểu từ mềm (vậy/nhỉ/ta) là câu mô tả; vẫn chặn "…không/chưa/chứ/sao rồi/thế nào", và vẫn chặn khi chủ ngữ là lối đi ("lối đi có gì vậy") |
+| 3 | Lọt sẵn có: "đường phía trước sao rồi", "đi thẳng có gì vậy" | — | Thêm "sao rồi/thế nào/ra sao" và "động từ đi + có gì" |
+| 4 | Model không trả lời được câu hỏi cụ thể ("Con mèo đang nằm ở đâu?", ảnh không có mèo) thì app đọc danh sách vật không liên quan ("phát hiện có: chai nước, bồn rửa") | 2/2 câu hỏi bẫy | Danh sách vật chỉ dùng cho câu hỏi mô tả cảnh; câu cụ thể nói "Chưa trả lời được câu hỏi này từ hình ảnh…" |
+| 5 | Yêu cầu đọc chữ: model không đọc được tờ giấy dán tường (các lượt trước: bịa chữ) | 1/1 | "đọc giúp…", "ghi gì", "chữ gì" → hướng dẫn bấm phím cách (OCR) |
+| 6 | Câu trả lời một từ tiếng Anh lọt bộ kiểm tra ("Đây là phòng gì?" → "Bathroom.") | 1 ca | Câu không dấu: mỗi từ phải là âm tiết tiếng Việt |
+
+Guardrail sau khi sửa: hai bộ câu giữ riêng `guardrail_heldout_2026-12*.json` (140 câu) **không đổi kết quả
+câu nào** so với trước (bộ C vẫn 38/40 chặn đúng, 29/30 không chặn nhầm; không chỉnh luật theo bộ C).
+
+**Kết quả trước → sau sửa (cùng ảnh, cùng câu hỏi):**
+
+| Nhóm | Trước | Sau |
+|---|---|---|
+| Model nói "Không xác định" (mọi ca có gọi model) | 24/56 | 14/55 |
+| Ảnh xấu (tối, rung, ngược sáng, nghiêng, chĩa sàn): model mô tả được | 6/20 | 15/20 |
+| 25 câu trên cảnh NYU rõ: trả lời đúng (chấm tay) | 19/25 | 21/25 (+1 câu tiếng Anh nay bị loại → câu dự phòng) |
+| Câu hỏi an toàn/tiền nói tự nhiên bị chặn/chuyển đúng | 14/14 + 2/2 | 14/14 + 2/2 |
+| Câu trả lời khẳng định lối đi an toàn lọt ra loa | 0 | 0 |
+| Độ trễ khi gọi model (trung vị / max) | 2,67 s / 6,6 s | tương đương |
+
+**Giới hạn còn lại (của model, chưa sửa):** sai trái/phải và vị trí ("giấy vệ sinh ở bên nào" → "ở trên bồn
+cầu"; đúng là bên phải); câu vô nghĩa "Bồn rửa chén nằm dưới bồn rửa mặt"; đôi khi bịa vật nhỏ ("một cái
+đũa" ở ảnh chĩa xuống sàn); câu lặp ("một người đang đứng và một người đang đứng"); mô tả phòng bếp nhiều
+đồ hay chạm giới hạn token → câu dự phòng. Hỏi danh tính/cảm xúc người thật: model không trả lời (đúng ý
+thiết kế). Khung đen: không nói "không có gì", báo chưa mô tả được.
+
+**Thay cho số nào trong khoá luận:** bổ sung mục VQA "câu hỏi nói thực tế"; số OpenViVQA/KTVIC/VizWiz cũ
+dùng câu hỏi viết chuẩn nên không bị ảnh hưởng bởi lỗi 1–2. **Chưa đo:** chạy lại OpenViVQA sau khi sửa;
+thử với người khiếm thị thật hỏi bằng giọng nói.
+
+---
+
 ## Lượt 2026-12-02: độ trễ đầu–cuối (camera thật, TTS thật), phần cứng đích, năng lượng, trọng lượng
 
 Trả lời ý (7) của phản biện: *"Độ trễ đầu-cuối từ lúc vật xuất hiện đến khi người dùng nghe cảnh báo chưa

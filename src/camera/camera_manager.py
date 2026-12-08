@@ -23,7 +23,8 @@ class CameraManager:
         reconnect_delay_sec: float = 2.0,
         max_reconnect_attempts: int = 5,
         capture_width: Optional[int] = None,
-        capture_height: Optional[int] = None
+        capture_height: Optional[int] = None,
+        read_fail_tolerance_sec: float = 1.0
     ):
         self.source = source
         self.width = width
@@ -36,6 +37,10 @@ class CameraManager:
         self.target_fps = target_fps
         self.reconnect_delay_sec = reconnect_delay_sec
         self.max_reconnect_attempts = max_reconnect_attempts
+        # read() lỗi lẻ tẻ (đo trên iPhone Continuity Camera: ~1 lần/45 s, có lúc khựng 1,25 s) thì
+        # đọc lại trên cùng kết nối trong chừng này giây; chỉ quá hạn mới đóng và mở lại camera
+        # (mở lại iPhone mất ~2 s). Mất hình > CAMERA_TIMEOUT_SEC vẫn bị báo mất camera.
+        self.read_fail_tolerance_sec = max(0.0, float(read_fail_tolerance_sec))
 
         self._subscribers: List[BoundedBuffer[FramePacket]] = []
         self._subscribers_lock = threading.Lock()
@@ -181,6 +186,7 @@ class CameraManager:
     def _capture_loop(self) -> None:
         interval = 1.0 / max(1.0, self.target_fps)
         reconnect_attempts = 0
+        read_fail_since: Optional[float] = None
 
         while self._running:
             if not self._is_dummy and (self._cap is None and self._video_playback is None):
@@ -203,12 +209,22 @@ class CameraManager:
             ret, raw_frame = self._read_frame()
 
             if not ret or raw_frame is None:
-                # Frame drop hoặc camera bị mất tín hiệu
+                now_fail = time.monotonic()
+                if read_fail_since is None:
+                    read_fail_since = now_fail
+                if now_fail - read_fail_since < self.read_fail_tolerance_sec:
+                    time.sleep(0.02)  # trượt khung thoáng qua: giữ kết nối, đọc lại
+                    continue
+                # Lỗi kéo dài: camera mất tín hiệu, đóng và mở lại
+                print(f"[CameraManager] Không đọc được khung quá {self.read_fail_tolerance_sec:.1f} s, "
+                      "mở lại camera.")
+                read_fail_since = None
                 self._is_alive = False
                 self._release_capture()
                 time.sleep(self.reconnect_delay_sec)
                 continue
 
+            read_fail_since = None
             self._is_alive = True
             self._frame_counter += 1
             now_mono = time.monotonic()

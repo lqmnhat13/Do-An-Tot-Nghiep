@@ -1,21 +1,18 @@
-"""Nhận diện mệnh giá tiền Việt Nam từ chữ in trên tờ tiền (OCR Apple Vision + luật).
+"""Nhận diện tiền Việt Nam (phím M) bằng model YOLO11s phát hiện tờ tiền (``banknote_detector``).
 
-Tờ tiền in số mệnh giá ("100000"/"100.000") và chữ ("MỘT TRĂM NGHÌN ĐỒNG"). Chỉ trả lời khi
-bằng chứng đủ và không mâu thuẫn; còn lại nói "chưa đọc rõ". Đọc sai mệnh giá làm người dùng
-mất tiền thật, nên không bao giờ đoán và không bao giờ nói tiền thật/giả.
-
-Các bẫy đo được trên ảnh thật (Vision đọc): sai dấu ("ĐÓNG", "NGHIN", "MỘI TR"), chữ in ngược
-("A00005"), số dính chữ ("5000m"), số seri ("WD 20123707"), cụm "VIỆT NAM NGHÌN ĐỒNG".
+Đọc được nhiều tờ cùng lúc: từng mệnh giá kèm tổng số tiền. Đọc sai làm người dùng mất tiền thật,
+nên chỉ trả lời khi ít nhất 2 khung hình cho cùng một kết quả (cùng số tờ, cùng mệnh giá từng tờ)
+và kết quả đó xuất hiện nhiều hơn mọi kết quả khác; còn lại nói "chưa ổn định"/"chưa nhận ra".
+Không bao giờ nói tiền thật/giả.
 """
-import re
 import time
-import unicodedata
+from collections import Counter
 from dataclasses import dataclass
 from typing import Callable, Dict, Iterable, List, Optional, Tuple
 
 import numpy as np
 
-from src.contracts.request import OCRRequest
+from src.currency.banknote_detector import BanknoteDetector, BanknoteModelUnavailable
 
 # Các mệnh giá tiền giấy/polymer đang lưu hành.
 DENOMINATIONS: Dict[int, str] = {
@@ -29,88 +26,114 @@ DENOMINATIONS: Dict[int, str] = {
     200000: "Hai trăm nghìn đồng",
     500000: "Năm trăm nghìn đồng",
 }
-_WORD_VALUES = {
-    "MOT": 1000, "HAI": 2000, "NAM": 5000, "MUOI": 10000, "HAI MUOI": 20000,
-    "NAM MUOI": 50000, "MOT TRAM": 100000, "HAI TRAM": 200000, "NAM TRAM": 500000,
-}
-# Số mệnh giá nhỏ dễ trùng năm in/ký hiệu: chỉ có số (không có chữ) thì phải thấy >= 2 lần.
-_SMALL = {1000, 2000, 5000}
 
-UNCLEAR_TEXT = "Chưa đọc rõ mệnh giá. Hãy để tờ tiền phẳng, gần camera, đủ sáng rồi bấm M lại."
-MIXED_TEXT = "Thấy nhiều mệnh giá khác nhau. Hãy đưa từng tờ một trước camera."
+UNCLEAR_TEXT = "Chưa nhận ra tờ tiền. Hãy để tờ tiền phẳng, gần camera, đủ sáng rồi bấm M lại."
+UNSTABLE_TEXT = "Kết quả chưa ổn định. Hãy giữ yên tiền trước camera rồi bấm M lại."
+UNAVAILABLE_TEXT = "Chưa có mô hình nhận diện tiền, không đọc được mệnh giá."
 
-# Số đứng riêng (không dính chữ/số/ký hiệu khác): 100000, 100.000, 100,000, 100 000.
-# "5000~", "5000-" là mảnh của "500000" bị che (đo trên ảnh xấp tiền), nên cũng bị loại.
-_NUMBER = re.compile(r"(?<![\w.,~\-/])(\d{1,3}(?:[.,]\d{3})+|\d{1,3}(?: \d{3})+|\d{4,6})"
-                     r"(?![\w,~\-/]|\.\d)")
-# Chữ mệnh giá: phương án dài đứng trước để "HAI MUOI" không bị đọc thành "MUOI".
-_WORDS = re.compile(r"\b(HAI MUOI|NAM MUOI|MOT TRAM|HAI TRAM|NAM TRAM|MUOI|MOT|HAI|NAM)\s+(?:NGHIN|NGAN)\b")
-# Cụm chứa "NAM"/"NGAN" không phải mệnh giá; bỏ trước khi tìm chữ mệnh giá.
-_NOT_WORDS = re.compile(r"\bVIET\s*NAM\b|\bNGAN\s+HANG\b")
-# Dấu hiệu chữ in trên tờ tiền: số mà không có dấu hiệu nào thì có thể là bảng giá.
-_BANKNOTE_MARK = re.compile(r"NGAN\s+HANG\s+NHA\s+NUOC|CONG\s+HOA\s+XA\s+HOI|\bDONG\b|\bNGHIN\b|\bNGAN\b")
+_DIGITS = ("không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín")
+
+
+def _three_digits(n: int, full: bool) -> List[str]:
+    hundreds, tens, ones = n // 100, n // 10 % 10, n % 10
+    words = [_DIGITS[hundreds], "trăm"] if hundreds or full else []
+    if tens == 0:
+        if ones and words:
+            words.append("linh")
+    elif tens == 1:
+        words.append("mười")
+    else:
+        words += [_DIGITS[tens], "mươi"]
+    if ones:
+        if ones == 1 and tens >= 2:
+            words.append("mốt")
+        elif ones == 5 and tens >= 1:
+            words.append("lăm")
+        else:
+            words.append(_DIGITS[ones])
+    return words
+
+
+def number_to_words(n: int) -> str:
+    """Đọc số nguyên không âm bằng chữ: 1050000 -> "một triệu không trăm năm mươi nghìn"."""
+    if n == 0:
+        return "không"
+    groups = []
+    while n:
+        groups.append(n % 1000)
+        n //= 1000
+    units = ("", "nghìn", "triệu", "tỷ", "nghìn tỷ")
+    words: List[str] = []
+    for index in range(len(groups) - 1, -1, -1):
+        if groups[index]:
+            words += _three_digits(groups[index], full=bool(words))
+            if units[index]:
+                words.append(units[index])
+    return " ".join(words)
 
 
 @dataclass(frozen=True)
 class BanknoteReading:
-    status: str  # "OK" | "MIXED" | "UNCLEAR"
-    denomination: Optional[int] = None
-    denominations: Tuple[int, ...] = ()
+    status: str  # "OK" | "UNCLEAR" | "UNSTABLE" | "UNAVAILABLE"
+    denominations: Tuple[int, ...] = ()  # mỗi tờ một phần tử, lớn -> nhỏ
+
+    @property
+    def total(self) -> int:
+        return sum(self.denominations)
+
+    @property
+    def denomination(self) -> Optional[int]:
+        """Mệnh giá khi chỉ có đúng một tờ."""
+        return self.denominations[0] if self.status == "OK" and len(self.denominations) == 1 else None
 
 
-def _fold(text: str) -> str:
-    """Bỏ dấu và viết hoa: Vision hay đọc sai dấu ("ĐÓNG", "NGHIN")."""
-    text = unicodedata.normalize("NFD", text)
-    text = "".join(ch for ch in text if unicodedata.category(ch) != "Mn")
-    return " ".join(text.replace("đ", "d").replace("Đ", "D").upper().split())
+def reading_from_detections(detections: Iterable[Tuple[int, float]]) -> BanknoteReading:
+    notes = tuple(sorted((value for value, _ in detections if value in DENOMINATIONS), reverse=True))
+    return BanknoteReading("OK", notes) if notes else BanknoteReading("UNCLEAR")
 
 
-def parse_banknote_text(text: str) -> BanknoteReading:
-    folded = _fold(text or "")
-    numbers: Dict[int, int] = {}
-    for match in _NUMBER.finditer(folded):
-        value = int(re.sub(r"[., ]", "", match.group(1)))
-        if value in DENOMINATIONS:
-            numbers[value] = numbers.get(value, 0) + 1
-    words = {_WORD_VALUES[m.group(1)] for m in _WORDS.finditer(_NOT_WORDS.sub(" | ", folded))}
-    marked = bool(_BANKNOTE_MARK.search(folded))
-
-    found = set(words)
-    for value, count in numbers.items():
-        if value in words or (marked and (value not in _SMALL or count >= 2)):
-            found.add(value)
-        elif words:
-            found.add(value)  # số mâu thuẫn với chữ mệnh giá -> MIXED, không bỏ qua
-    if not found:
+def combine_readings(readings: Iterable[BanknoteReading], min_agree: int = 2) -> BanknoteReading:
+    """Gộp nhiều khung: khung không thấy tiền không tính; mọi khung thấy tiền phải cho cùng kết quả
+    (một khung thấy thêm/bớt một tờ có thể là tờ bị che, nên không chọn theo đa số) và kết quả đó
+    xuất hiện ở >= ``min_agree`` khung."""
+    readings = list(readings)
+    if any(r.status == "UNAVAILABLE" for r in readings):
+        return BanknoteReading("UNAVAILABLE")
+    seen = Counter(r.denominations for r in readings if r.status == "OK")
+    if not seen:
         return BanknoteReading("UNCLEAR")
-    if len(found) > 1:
-        return BanknoteReading("MIXED", denominations=tuple(sorted(found)))
-    value = found.pop()
-    return BanknoteReading("OK", denomination=value, denominations=(value,))
+    if len(seen) == 1:
+        notes, count = next(iter(seen.items()))
+        if count >= min_agree:
+            return BanknoteReading("OK", notes)
+    return BanknoteReading("UNSTABLE")
 
 
-def combine_readings(readings: Iterable[BanknoteReading]) -> BanknoteReading:
-    """Gộp kết quả nhiều khung hình: khung "chưa rõ" không phủ định khung đọc được, nhưng hai
-    khung ra mệnh giá khác nhau (hoặc một khung MIXED) thì là MIXED, không chọn bên nào."""
-    found, mixed = set(), False
-    for reading in readings:
-        if reading.status == "MIXED":
-            found.update(reading.denominations)
-            mixed = True
-        elif reading.status == "OK":
-            found.add(reading.denomination)
-    if not found:
-        return BanknoteReading("UNCLEAR")
-    if mixed or len(found) > 1:
-        return BanknoteReading("MIXED", denominations=tuple(sorted(found)))
-    value = found.pop()
-    return BanknoteReading("OK", denomination=value, denominations=(value,))
+def _conflicting(readings: Iterable[BanknoteReading]) -> bool:
+    return len({r.denominations for r in readings if r.status == "OK"}) > 1
+
+
+def _short_name(value: int) -> str:
+    return DENOMINATIONS[value].rsplit(" ", 1)[0].lower()  # "một trăm nghìn"
 
 
 def spoken_text(reading: BanknoteReading) -> str:
-    if reading.status == "OK":
-        return f"{DENOMINATIONS[reading.denomination]}."
-    return MIXED_TEXT if reading.status == "MIXED" else UNCLEAR_TEXT
+    if reading.status == "UNAVAILABLE":
+        return UNAVAILABLE_TEXT
+    if reading.status == "UNSTABLE":
+        return UNSTABLE_TEXT
+    if reading.status != "OK":
+        return UNCLEAR_TEXT
+    notes = reading.denominations
+    if len(notes) == 1:
+        return f"{DENOMINATIONS[notes[0]]}."
+    counts = sorted(Counter(notes).items(), reverse=True)
+    head = number_to_words(len(notes)).capitalize() + " tờ"
+    if len(counts) == 1:
+        head += f" {_short_name(counts[0][0])}"
+    else:
+        head += ": " + ", ".join(f"{number_to_words(k)} tờ {_short_name(v)}" for v, k in counts)
+    return f"{head}. Tổng cộng {number_to_words(reading.total)} đồng."
 
 
 @dataclass(frozen=True)
@@ -122,39 +145,41 @@ class CurrencyResult:
 
 
 class CurrencyService:
-    """Nhận diện mệnh giá qua OCRService có sẵn (chung tiến trình Vision, huỷ và dự phòng EasyOCR)."""
-
-    def __init__(self, ocr_service):
-        self.ocr_service = ocr_service
+    def __init__(self, detector: Optional[BanknoteDetector] = None, min_agree: int = 2):
+        self.detector = detector or BanknoteDetector()
+        self.min_agree = int(min_agree)
 
     @staticmethod
     def spoken_texts() -> List[str]:
-        """Mọi câu có thể đọc, để TTSEngine dựng sẵn clip."""
-        return [f"{words}." for words in DENOMINATIONS.values()] + [UNCLEAR_TEXT, MIXED_TEXT]
+        """Câu cố định có thể đọc, để TTSEngine dựng sẵn clip (câu nhiều tờ đọc bằng `say`)."""
+        return [f"{words}." for words in DENOMINATIONS.values()] + [UNCLEAR_TEXT, UNSTABLE_TEXT,
+                                                                     UNAVAILABLE_TEXT]
 
-    def _read(self, image: np.ndarray, request_id: str) -> Optional[BanknoteReading]:
-        """Một khung; None nếu lần đọc bị huỷ."""
-        res = self.ocr_service.process(OCRRequest(request_id=request_id, image=image))
-        if res.error_message == "cancelled":
-            return None
-        # OCR lỗi/ảnh kém: text là câu hướng dẫn của OCR, không phải chữ trên tờ tiền.
-        return parse_banknote_text(res.text if res.success else "")
+    def warm_up(self, delay_sec: float = 0.0) -> None:
+        warm = getattr(self.detector, "warm_up", None)
+        if callable(warm):
+            warm(delay_sec)
 
-    def recognize(self, image: np.ndarray, request_id: str = "money") -> CurrencyResult:
+    def _read(self, image: np.ndarray) -> BanknoteReading:
+        try:
+            return reading_from_detections(self.detector.detect(image))
+        except BanknoteModelUnavailable as exc:
+            print(f"[CurrencyService] {exc}")
+        except Exception as exc:  # noqa: BLE001 - lỗi suy luận: không đoán
+            print(f"[CurrencyService] Nhận diện tiền lỗi: {exc}")
+        return BanknoteReading("UNAVAILABLE")
+
+    def recognize(self, image: np.ndarray) -> CurrencyResult:
+        """Một ảnh (dùng cho đánh giá trên ảnh tĩnh)."""
         t0 = time.monotonic()
-        reading = self._read(image, request_id)
-        if reading is None:
-            return CurrencyResult("", BanknoteReading("UNCLEAR"), time.monotonic() - t0, cancelled=True)
+        reading = self._read(image)
         return CurrencyResult(spoken_text(reading), reading, time.monotonic() - t0)
 
     def recognize_frames(self, next_frame: Callable[[], Optional[np.ndarray]], max_frames: int = 4,
                          budget_sec: float = 2.5, should_stop: Callable[[], bool] = lambda: False,
                          request_id: str = "money") -> CurrencyResult:
-        """Đọc nhiều khung liên tiếp rồi gộp (một khung rung/lóa không làm hỏng kết quả).
-
-        Dừng khi có 2 khung đọc ra mệnh giá (đủ để thấy chúng có khớp nhau không), hết
-        ``max_frames``, hết ``budget_sec`` (luôn đọc ít nhất một khung), hết khung mới hoặc bị huỷ.
-        """
+        """Đọc nhiều khung liên tiếp rồi gộp. Dừng khi đã có kết quả đủ tin, hết ``max_frames``,
+        hết ``budget_sec`` (luôn đọc ít nhất một khung), hết khung mới, model lỗi hoặc bị huỷ."""
         t0 = time.monotonic()
         readings: List[BanknoteReading] = []
         for index in range(max_frames):
@@ -165,11 +190,11 @@ class CurrencyService:
             image = next_frame()
             if image is None:
                 break
-            reading = self._read(image, f"{request_id}_{index}")
-            if reading is None:
-                return CurrencyResult("", BanknoteReading("UNCLEAR"), time.monotonic() - t0, cancelled=True)
-            readings.append(reading)
-            if sum(r.status != "UNCLEAR" for r in readings) >= 2:
-                break
-        combined = combine_readings(readings)
+            readings.append(self._read(image))
+            combined = combine_readings(readings, self.min_agree)
+            if combined.status in ("OK", "UNAVAILABLE") or _conflicting(readings):
+                break  # đã chắc, model lỗi, hoặc đã mâu thuẫn (đọc thêm cũng không thành OK)
+        if should_stop():
+            return CurrencyResult("", BanknoteReading("UNCLEAR"), time.monotonic() - t0, cancelled=True)
+        combined = combine_readings(readings, self.min_agree)
         return CurrencyResult(spoken_text(combined), combined, time.monotonic() - t0)

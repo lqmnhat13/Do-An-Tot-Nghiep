@@ -79,6 +79,21 @@ ocr:
   # Vision bị tắt và khởi động lại (stack lúc treo lưu ở logs/vision_hang/).
   read_timeout_sec: 3.0
 
+currency:
+  # Phím M: YOLO11s phát hiện tờ tiền (9 mệnh giá), huấn luyện ở dự án VND_Object_Detection
+  # (artifacts/runs/yolo11s_vnd_merged/weights/best.pt, chép sang đây). Thiếu tệp thì phím M nói
+  # "chưa có mô hình nhận diện tiền".
+  weights_path: "models/weights/vnd_yolo11s.pt"
+  device: "mps" # mps | cpu
+  # Chọn trên tập val của dự án kia: 0,4-0,6 tốt nhất, 0,8 bỏ sót nhiều tờ.
+  confidence_threshold: 0.5
+  iou_threshold: 0.45
+  input_size: 640
+  # Số khung phải cho cùng kết quả (cùng số tờ, cùng mệnh giá) mới đọc ra.
+  min_agree_frames: 2
+  # Chạy thử model sau chừng này giây kể từ lúc mở app (không tranh GPU lúc khởi động).
+  warm_up_delay_sec: 8.0
+
 vqa:
   backend: "mlx_vlm" # legacy_caption | disabled | mlx_vlm
   use_vlm: true

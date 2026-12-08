@@ -9,9 +9,9 @@ from src.audio.audio_coordinator import AudioCoordinator
 from src.audio.tts_engine import TTSEngine
 from src.camera.camera_manager import CameraManager
 from src.contracts.frame_packet import FramePacket
-from src.contracts.request import OCRResult
+from src.currency.banknote_detector import BanknoteModelUnavailable
 from src.currency.currency_service import (
-    BanknoteReading, CurrencyService, MIXED_TEXT, UNCLEAR_TEXT, combine_readings)
+    UNAVAILABLE_TEXT, UNCLEAR_TEXT, UNSTABLE_TEXT, BanknoteReading, CurrencyService, combine_readings)
 from src.fusion.alert_aggregator import AlertAggregator
 from src.runtime.system_coordinator import SystemCoordinator
 
@@ -74,73 +74,101 @@ class TestCameraFullFrame(unittest.TestCase):
         self.assertLessEqual(abs(full.frame_id - small.frame_id), 1)
 
 
+class FakeDetector:
+    def __init__(self, outputs):
+        self.outputs = list(outputs)
+        self.shapes = []
+
+    def detect(self, image):
+        self.shapes.append(image.shape)
+        item = self.outputs[min(len(self.shapes) - 1, len(self.outputs) - 1)]
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+
+A = [(100000, .9)]
+B = [(200000, .9)]
+TWO = [(100000, .9), (50000, .8)]
+
+
 class TestCombineReadings(unittest.TestCase):
-    OK1 = BanknoteReading("OK", 100000, (100000,))
-    OK2 = BanknoteReading("OK", 200000, (200000,))
+    OK1 = BanknoteReading("OK", (100000,))
+    OK2 = BanknoteReading("OK", (200000,))
     UNCLEAR = BanknoteReading("UNCLEAR")
 
     def test_rules(self):
-        self.assertEqual(combine_readings([self.UNCLEAR, self.OK1, self.UNCLEAR]).denomination, 100000)
-        self.assertEqual(combine_readings([self.OK1, self.OK1]).status, "OK")
-        mixed = combine_readings([self.OK1, self.OK2])
-        self.assertEqual((mixed.status, mixed.denominations), ("MIXED", (100000, 200000)))
-        self.assertEqual(combine_readings([self.OK1, BanknoteReading("MIXED", None, (100000, 500000))]).status,
-                         "MIXED")
+        # Một khung đọc được chưa đủ: cần 2 khung giống nhau.
+        self.assertEqual(combine_readings([self.UNCLEAR, self.OK1, self.UNCLEAR]).status, "UNSTABLE")
+        self.assertEqual(combine_readings([self.OK1, self.UNCLEAR, self.OK1]).denominations, (100000,))
+        self.assertEqual(combine_readings([self.OK1, self.OK2]).status, "UNSTABLE")
+        # Không chọn theo đa số: một khung khác (có thể thấy tờ bị che ở khung kia) là đủ để không đọc.
+        self.assertEqual(combine_readings([self.OK1, self.OK2, self.OK1]).status, "UNSTABLE")
         self.assertEqual(combine_readings([self.UNCLEAR, self.UNCLEAR]).status, "UNCLEAR")
         self.assertEqual(combine_readings([]).status, "UNCLEAR")
+        self.assertEqual(combine_readings([self.OK1, BanknoteReading("UNAVAILABLE")]).status, "UNAVAILABLE")
 
 
 class TestRecognizeFrames(unittest.TestCase):
-    def service(self, texts):
-        ocr = MagicMock()
-        it = iter(texts)
-
-        def process(req):
-            item = next(it)
-            if item == "CANCEL":
-                return OCRResult(req.request_id, False, "Đã huỷ đọc chữ.", error_message="cancelled")
-            return OCRResult(req.request_id, True, item)
-        ocr.process.side_effect = process
-        return CurrencyService(ocr), ocr
-
     @staticmethod
     def frames(n=10):
         images = iter([np.zeros((4, 4, 3), np.uint8)] * n)
         return lambda: next(images, None)
 
+    def run_frames(self, outputs, **kwargs):
+        detector = FakeDetector(outputs)
+        return CurrencyService(detector).recognize_frames(self.frames(kwargs.pop("n", 10)), **kwargs), detector
+
     def test_stops_after_two_consistent_reads(self):
-        service, ocr = self.service(["MỘT TRĂM NGHÌN ĐỒNG"] * 5)
-        result = service.recognize_frames(self.frames())
+        result, det = self.run_frames([A] * 5)
         self.assertEqual(result.text, "Một trăm nghìn đồng.")
-        self.assertEqual(ocr.process.call_count, 2)
+        self.assertEqual(len(det.shapes), 2)
 
-    def test_blurry_frames_then_one_clear_frame(self):
-        service, ocr = self.service(["", "", "", "HAI TRĂM NGHÌN ĐỒNG"])
-        self.assertEqual(service.recognize_frames(self.frames(), max_frames=4).text, "Hai trăm nghìn đồng.")
-        self.assertEqual(ocr.process.call_count, 4)
+    def test_multiple_notes_read_with_total(self):
+        result, _ = self.run_frames([TWO] * 5)
+        self.assertEqual(result.text, "Hai tờ: một tờ một trăm nghìn, một tờ năm mươi nghìn. "
+                                      "Tổng cộng một trăm năm mươi nghìn đồng.")
+        self.assertEqual(result.reading.total, 150000)
 
-    def test_disagreeing_frames_are_mixed(self):
-        service, _ = self.service(["MỘT TRĂM NGHÌN ĐỒNG", "HAI TRĂM NGHÌN ĐỒNG"])
-        self.assertEqual(service.recognize_frames(self.frames()).text, MIXED_TEXT)
+    def test_blurry_frames_then_two_clear_frames(self):
+        result, det = self.run_frames([[], [], B, B])
+        self.assertEqual(result.text, "Hai trăm nghìn đồng.")
+        self.assertEqual(len(det.shapes), 4)
 
-    def test_nothing_readable_uses_max_frames(self):
-        service, ocr = self.service([""] * 10)
-        self.assertEqual(service.recognize_frames(self.frames(), max_frames=3).text, UNCLEAR_TEXT)
-        self.assertEqual(ocr.process.call_count, 3)
+    def test_disagreeing_frames_are_unstable(self):
+        # Khung thứ hai thấy thêm một tờ (vừa đưa vào): không đoán tổng.
+        result, det = self.run_frames([A, TWO, A, A])
+        self.assertEqual(result.text, UNSTABLE_TEXT)
+        self.assertEqual(len(det.shapes), 2)  # mâu thuẫn rồi thì dừng, đọc thêm cũng không thành OK
 
-    def test_stops_on_cancel_stop_request_missing_frame_or_budget(self):
-        service, ocr = self.service(["", "CANCEL", ""])
-        self.assertTrue(service.recognize_frames(self.frames()).cancelled)
-        self.assertEqual(ocr.process.call_count, 2)
-        service, ocr = self.service([""] * 5)
-        self.assertTrue(service.recognize_frames(self.frames(), should_stop=lambda: True).cancelled)
-        ocr.process.assert_not_called()
-        service, ocr = self.service([""] * 5)
-        self.assertEqual(service.recognize_frames(self.frames(n=1)).text, UNCLEAR_TEXT)
-        self.assertEqual(ocr.process.call_count, 1)
-        service, ocr = self.service([""] * 5)
-        service.recognize_frames(self.frames(), budget_sec=0.0)
-        self.assertEqual(ocr.process.call_count, 1)  # luôn đọc ít nhất một khung
+    def test_nothing_seen_uses_max_frames(self):
+        result, det = self.run_frames([[]], max_frames=3)
+        self.assertEqual(result.text, UNCLEAR_TEXT)
+        self.assertEqual(len(det.shapes), 3)
+
+    def test_model_unavailable_stops_at_once(self):
+        result, det = self.run_frames([BanknoteModelUnavailable("thiếu tệp")])
+        self.assertEqual(result.text, UNAVAILABLE_TEXT)
+        self.assertEqual(len(det.shapes), 1)
+
+    def test_stops_on_stop_request_missing_frame_or_budget(self):
+        result, det = self.run_frames([A], should_stop=lambda: True)
+        self.assertTrue(result.cancelled)
+        self.assertEqual(det.shapes, [])
+        result, det = self.run_frames([A], n=1)
+        self.assertEqual(result.text, UNSTABLE_TEXT)  # một khung thấy tiền chưa đủ để đọc
+        self.assertEqual(len(det.shapes), 1)
+        result, det = self.run_frames([A], budget_sec=0.0)
+        self.assertEqual(len(det.shapes), 1)  # luôn đọc ít nhất một khung
+
+    def test_cancel_during_last_frame_is_not_spoken(self):
+        calls = {"n": 0}
+
+        def stop():
+            calls["n"] += 1
+            return calls["n"] > 2  # huỷ sau khi khung thứ 2 đã đọc xong
+        result, _ = self.run_frames([A] * 3, should_stop=stop)
+        self.assertTrue(result.cancelled)
 
 
 class TestMoneyModeUsesFullFrame(unittest.TestCase):
@@ -158,22 +186,17 @@ class TestMoneyModeUsesFullFrame(unittest.TestCase):
         camera = MagicMock()
         camera.get_latest_frame.side_effect = lambda: packet((640, 480))
         camera.get_latest_full_frame.side_effect = lambda: packet((1280, 720))
-        shapes = []
-        ocr = MagicMock()
-
-        def process(req):
-            shapes.append(req.image.shape)
-            return OCRResult(req.request_id, True, "NĂM MƯƠI NGHÌN ĐỒNG")
-        ocr.process.side_effect = process
+        detector = FakeDetector([[(50000, .9)]])
         system = SystemCoordinator(camera, MagicMock(), MagicMock(), MagicMock(), MagicMock(), MagicMock(),
-                                   AlertAggregator(MagicMock()), audio, ocr, MagicMock())
+                                   AlertAggregator(MagicMock()), audio, MagicMock(), MagicMock(),
+                                   currency_service=CurrencyService(detector))
         try:
             self.assertTrue(system.trigger_currency())
             system._on_demand_thread.join(timeout=5)
             spoken = [e.task.text for e in list(audio._queue.queue)]
         finally:
             system.stop()
-        self.assertEqual(shapes, [(720, 1280, 3), (720, 1280, 3)])
+        self.assertEqual(detector.shapes, [(720, 1280, 3), (720, 1280, 3)])
         self.assertIn("Năm mươi nghìn đồng.", spoken)
 
 

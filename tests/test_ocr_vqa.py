@@ -180,9 +180,10 @@ class TestOCRVQA(unittest.TestCase):
         first = vqa.answer(VQARequest("vqa_a", image, first_question))
         second = vqa.answer(VQARequest("vqa_b", image, second_question))
 
+        # Nội dung câu hỏi giữ nguyên, chỉ bỏ khoảng trắng thừa (normalize_question).
         self.assertEqual(
             [call[1] for call in backend.calls],
-            [first_question, second_question]
+            [first_question.strip(), second_question]
         )
         self.assertIn(first_question.strip(), first.answer)
         self.assertIn(second_question, second.answer)

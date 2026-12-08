@@ -120,6 +120,64 @@ class TestCameraLossIsNotHidden(unittest.TestCase):
                 camera.stop()
 
 
+class _FlakyCapture:
+    """Webcam giả: đọc lỗi trong ``fail_sec`` giây kể từ lần đọc thứ 5 (như iPhone khựng), rồi tốt lại."""
+    opened = 0
+
+    def __init__(self, *args, fail_sec=0.3):
+        type(self).opened += 1
+        self.reads = 0
+        self.fail_from = None
+        self.fail_sec = fail_sec
+
+    def isOpened(self):
+        return True
+
+    def set(self, *args):
+        pass
+
+    def read(self):
+        time.sleep(0.005)
+        self.reads += 1
+        if self.reads == 5:
+            self.fail_from = time.monotonic()
+        if self.fail_from is not None and time.monotonic() - self.fail_from < self.fail_sec:
+            return False, None
+        return True, np.zeros((48, 64, 3), np.uint8)
+
+    def release(self):
+        pass
+
+
+class TestTransientCameraReadFailure(unittest.TestCase):
+    def run_camera(self, tolerance, fail_sec, watch_sec=0.8):
+        _FlakyCapture.opened = 0
+        factory = lambda *a: _FlakyCapture(fail_sec=fail_sec)  # noqa: E731
+        with patch("src.camera.camera_manager.cv2.VideoCapture", factory):
+            camera = CameraManager(source=0, width=64, height=48, reconnect_delay_sec=0.01,
+                                   read_fail_tolerance_sec=tolerance)
+            camera.start()
+            alive_samples = []
+            try:
+                deadline = time.monotonic() + watch_sec
+                while time.monotonic() < deadline:
+                    alive_samples.append(camera.is_alive())
+                    time.sleep(0.005)
+            finally:
+                camera.stop()
+        return _FlakyCapture.opened, alive_samples
+
+    def test_short_glitch_keeps_connection_and_alive(self):
+        opened, alive = self.run_camera(tolerance=1.0, fail_sec=0.3)
+        self.assertEqual(opened, 1)                 # không đóng/mở lại camera
+        self.assertTrue(all(alive[20:]))            # không bao giờ báo mất trong lúc khựng ngắn
+
+    def test_long_failure_still_reopens(self):
+        opened, alive = self.run_camera(tolerance=0.1, fail_sec=5.0)
+        self.assertGreaterEqual(opened, 2)          # lỗi kéo dài: đóng và mở lại như cũ
+        self.assertIn(False, alive)
+
+
 class TestHealthAnnouncements(unittest.TestCase):
     def setUp(self):
         self.engine = MagicMock(spec=TTSEngine)
@@ -219,6 +277,42 @@ class TestHealthAnnouncements(unittest.TestCase):
         texts = self.status_texts()
         self.assertEqual(len(texts), 2)
         self.assertIn("trở lại", texts[1])
+
+    def test_no_false_depth_message_right_after_camera_returns(self):
+        now = self.t0 + 20
+        self.camera.is_alive.return_value = False
+        self.camera.get_latest_frame.return_value = None
+        self.assertEqual(self.system._check_health(now), "camera")
+        # Camera có lại, pipeline chưa kịp ra cặp VALID (heartbeat/VALID cũ từ trước khi mất).
+        self.camera.is_alive.return_value = True
+        back = now + 1
+        with patch("src.runtime.watchdog.time.monotonic", return_value=back + 1):
+            self.fresh_frame(back + 1)
+            self.system.watchdog._heartbeats = {"detection_worker": now - 5, "depth_worker": now - 5}
+            self.system._last_valid_pair_time = now - 5
+            self.assertEqual(self.system._check_health(back), "camera")
+            self.assertEqual(self.system._check_health(back + 1), "camera")
+        self.assertEqual(len(self.status_texts()), 1)  # chỉ câu mất camera, không có "độ sâu"
+        # Có cặp VALID mới -> báo phục hồi một lần.
+        with patch("src.runtime.watchdog.time.monotonic", return_value=back + 1.5):
+            self.healthy_at(back + 1.5)
+            self.assertIsNone(self.system._check_health(back + 1.5))
+        self.assertIn("trở lại", self.status_texts()[-1])
+
+    def test_pipeline_still_broken_after_camera_returns_is_reported(self):
+        now = self.t0 + 20
+        self.camera.is_alive.return_value = False
+        self.camera.get_latest_frame.return_value = None
+        self.system._check_health(now)
+        self.camera.is_alive.return_value = True
+        late = now + 1 + self.system.watchdog.timeout_sec + 0.1
+        with patch("src.runtime.watchdog.time.monotonic", return_value=late):
+            self.fresh_frame(late)
+            self.system.watchdog._heartbeats = {"detection_worker": late, "depth_worker": late}
+            self.system._last_valid_pair_time = now - 5   # không có cặp VALID nào sau khi camera về
+            self.assertEqual(self.system._check_health(now + 1), "camera")
+            self.assertEqual(self.system._check_health(late), "depth")
+        self.assertIn("độ sâu", self.status_texts()[-1].lower())
 
     def test_startup_grace_period(self):
         self.camera.get_latest_frame.return_value = None

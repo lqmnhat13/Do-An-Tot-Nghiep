@@ -4,6 +4,7 @@ from typing import Any, Dict, Optional
 from src.contracts.request import VQARequest, VQAResult
 from src.vqa.backend import VQABackend, create_vqa_backend
 from src.vqa.formatting import format_vqa_answer
+from src.vqa.question import READ_REDIRECT, is_read_request, normalize_question
 from src.vqa.safety import SafetyGuardrail
 
 
@@ -65,10 +66,22 @@ class VQAService:
                 latency_sec=time.monotonic() - started_at
             )
 
+        # Đọc chữ: VLM bịa chữ, chuyển sang OCR (sau guardrail để câu hỏi an toàn vẫn bị chặn trước).
+        if is_read_request(request.question):
+            return VQAResult(
+                request_id=request.request_id,
+                success=True,
+                answer=READ_REDIRECT,
+                latency_sec=time.monotonic() - started_at
+            )
+
+        # Câu nói chép từ PhoWhisper (chữ thường, không "?", có từ đệm) làm model hay trả lời
+        # "Không xác định"; chuẩn hoá thành câu hỏi gọn trước khi hỏi model.
+        question = normalize_question(request.question)
         backend_text = ""
         if self.backend is not None:
             try:
-                backend_text = self.backend.answer(request.image, request.question)
+                backend_text = self.backend.answer(request.image, question)
             except Exception as exc:
                 print(
                     f"[VQAService] Backend {self.backend_name} lỗi: {exc}. "
@@ -87,6 +100,6 @@ class VQAService:
         return VQAResult(
             request_id=request.request_id,
             success=True,
-            answer=format_vqa_answer(backend_text, visual_context),
+            answer=format_vqa_answer(backend_text, visual_context, question),
             latency_sec=time.monotonic() - started_at
         )

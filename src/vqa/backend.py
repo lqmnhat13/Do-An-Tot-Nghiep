@@ -12,6 +12,14 @@ from PIL import Image
 from src.runtime.model_loading import offline_load_error, pretrained_kwargs
 
 
+# Âm tiết tiếng Việt khi bỏ dấu: phụ âm đầu + vần + phụ âm cuối (không có f, j, w, z, cụm "th" cuối...).
+_ASCII_VI_SYLLABLE = re.compile(
+    r"(?:ngh|ng|nh|ch|gh|gi|kh|ph|qu|th|tr|[bcdghklmnpqrstvx])?"
+    r"(?:uye|uya|uyu|ieu|yeu|uoi|uou|oai|oay|oeo|uay|uya|"
+    r"ai|ao|au|ay|eo|eu|ia|ie|iu|oa|oe|oi|oo|ua|ue|ui|uo|uu|uy|ye|ya|[aeiouy])"
+    r"(?:ng|nh|ch|[cmnpt])?")
+
+
 class VQABackend(ABC):
     """Backend thay thế được, nhận nguyên ảnh và câu hỏi của người dùng."""
 
@@ -275,6 +283,12 @@ class MLXVLMBackend(VQABackend):
         # Câu tiếng Việt từ 4 từ trở lên gần như luôn có chữ có dấu hoặc chữ đ.
         if len(text.split()) >= 4 and not re.search(r"[^\x00-\x7F]", text):
             raise RuntimeError("MLX-VLM trả lời không phải tiếng Việt")
+        # Câu ngắn không dấu: mỗi từ phải là âm tiết tiếng Việt viết không dấu ("Hai.", "Ba.");
+        # đo 2026-12-07: "Đây là phòng gì?" -> "Bathroom." lọt luật 4 từ ở trên.
+        if not re.search(r"[^\x00-\x7F]", text):
+            words = re.findall(r"[A-Za-z]+", text)
+            if any(not _ASCII_VI_SYLLABLE.fullmatch(w.lower()) for w in words):
+                raise RuntimeError("MLX-VLM trả lời không phải tiếng Việt")
         # Vietnamese word budget is measured by whitespace-separated units.
         if len(text.split()) > 45:
             raise RuntimeError("MLX-VLM trả lời quá 45 từ")

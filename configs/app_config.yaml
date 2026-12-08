@@ -18,6 +18,9 @@ camera:
   capture_width: 1280
   capture_height: 720
   reconnect_delay_sec: 2.0
+  # read() lỗi lẻ tẻ (iPhone Continuity Camera) thì đọc lại trên cùng kết nối trong chừng này giây
+  # rồi mới đóng/mở lại camera. Giữ nhỏ hơn CAMERA_TIMEOUT_SEC (2 s) để mất hình thật vẫn được báo.
+  read_fail_tolerance_sec: 1.0
   max_reconnect_attempts: 5
 
 runtime:
