@@ -155,4 +155,4 @@ HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONPATH=. \
 -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
-Đây là lệnh kiểm chứng trong `AGENTS.md`. Các unit test không thay thế việc thử với camera, ảnh và video thật.
+Đây là lệnh kiểm chứng chuẩn của dự án. Các unit test không thay thế việc thử với camera, ảnh và video thật.

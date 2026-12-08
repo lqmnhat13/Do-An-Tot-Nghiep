@@ -68,3 +68,13 @@ assets/audio/tts_cache/
 
 # Stack native lúc Apple Vision treo (src/ocr/vision_worker.py)
 logs/
+
+# Tệp hướng dẫn cho trợ lý AI / agent (chỉ dùng cục bộ, không nộp)
+CLAUDE.md
+AGENTS.md
+GEMINI.md
+.claude/
+.superpowers/
+docs/superpowers/
+graphify-out/
+.ruff_cache/
