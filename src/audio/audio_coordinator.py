@@ -201,13 +201,13 @@ class AudioCoordinator:
         with self._current_lock:
             return self._interrupted_count
 
-    def _eligible_locked(self, entry: _QueuedAudio) -> bool:
+    def _eligible_locked(self, entry: _QueuedAudio, check_expiry: bool = True) -> bool:
         if not self._running or entry.generation != self._generation:
             return False
         if entry.task.priority == AudioPriority.HIGH_RISK:
             if not self._safety_alerts_enabled or entry.safety_generation != self._safety_generation:
                 return False
-        if entry.task.is_expired(time.monotonic()):
+        if check_expiry and entry.task.is_expired(time.monotonic()):
             self._dropped_expired_count += 1
             return False
         return True
@@ -225,7 +225,11 @@ class AudioCoordinator:
         if task.sound_file:
             self.tts_engine.wait_until_done(timeout=0.5)
         with self._current_lock:
-            if self._current_entry is not entry or not self._eligible_locked(entry):
+            # Chuông và câu là một cảnh báo: hạn đã xét trước chuông. Xét lại ở đây thì dữ liệu
+            # nguồn cũ ~0,9 s (độ sâu đầu tiên lúc mở app) làm câu hết hạn trong lúc chuông kêu,
+            # người dùng chỉ nghe chuông. Huỷ vì vật hết nguy hiểm / đổi chế độ / C, S vẫn có hiệu lực.
+            if (self._current_entry is not entry
+                    or not self._eligible_locked(entry, check_expiry=not task.sound_file)):
                 return
             if task.text:
                 self.tts_engine.speak(task.text)

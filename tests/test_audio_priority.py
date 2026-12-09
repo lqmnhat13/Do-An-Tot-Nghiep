@@ -42,20 +42,24 @@ class TestAudioPriority(unittest.TestCase):
         self.assertFalse(accepted)
         self.assertEqual(self.coordinator.dropped_expired_count, 1)
 
-    def test_drop_task_expired_during_chime_before_speak(self):
-        """Task hết hạn trong thời gian phát chime không được gọi speak()."""
+    def test_sentence_follows_chime_even_if_expiry_passes_during_chime(self):
+        """Chuông và câu là một cảnh báo: hạn chỉ xét trước chuông.
+
+        Trước đây câu bị bỏ khi hết hạn trong lúc chuông kêu, nên cảnh báo đầu tiên sau khi mở
+        app (dữ liệu độ sâu đầu tiên đã cũ ~0,9 s) chỉ có tiếng chuông mà không có tên vật.
+        """
         now = time.monotonic()
-        # Task có hạn 0.05s
         task = AudioTask(
             priority=AudioPriority.HIGH_RISK,
             text="Cảnh báo hết hạn lúc chime",
             sound_file="assets/audio/alert_high.wav",
             created_at=now,
-            expires_at=now + 0.04
+            expires_at=now + 0.04,
+            alert_key="người",
         )
 
         def mock_wait(*args, **kwargs):
-            # Giả lập phát chime mất 0.06s khiến task bị quá hạn
+            # Giả lập phát chime mất 0.06s: task quá hạn trong lúc chuông kêu
             time.sleep(0.06)
 
         self.mock_engine.wait_until_done.side_effect = mock_wait
@@ -65,8 +69,73 @@ class TestAudioPriority(unittest.TestCase):
         time.sleep(0.15)
 
         self.mock_engine.play_sound.assert_called_with("assets/audio/alert_high.wav")
+        self.mock_engine.speak.assert_called_with("Cảnh báo hết hạn lúc chime")
+        self.assertEqual(self.coordinator.dropped_expired_count, 0)
+
+    def test_task_expired_before_playback_is_dropped_without_chime(self):
+        """Hết hạn trước khi tới lượt phát: bỏ cả chuông lẫn câu (dữ liệu cũ không được nói)."""
+        now = time.monotonic()
+        task = AudioTask(
+            priority=AudioPriority.HIGH_RISK,
+            text="Cảnh báo chờ quá lâu",
+            sound_file="assets/audio/alert_high.wav",
+            created_at=now,
+            expires_at=now + 0.05,
+            alert_key="người",
+        )
+        self.assertTrue(self.coordinator.post_task(task))
+        time.sleep(0.08)  # hết hạn khi còn trong hàng chờ
+        self.coordinator.start()
+        time.sleep(0.15)
+
+        self.mock_engine.play_sound.assert_not_called()
         self.mock_engine.speak.assert_not_called()
         self.assertEqual(self.coordinator.dropped_expired_count, 1)
+
+    def test_alert_revoked_during_chime_is_not_spoken(self):
+        """Vật không còn HIGH trong lúc chuông kêu: câu vẫn bị huỷ."""
+        now = time.monotonic()
+        task = AudioTask(
+            priority=AudioPriority.HIGH_RISK,
+            text="người phía trước",
+            sound_file="assets/audio/alert_high.wav",
+            created_at=now,
+            expires_at=now + 0.04,
+            alert_key="người",
+        )
+
+        def mock_wait(*args, **kwargs):
+            self.coordinator.retain_safety_alerts(set())
+
+        self.mock_engine.wait_until_done.side_effect = mock_wait
+        self.coordinator.start()
+        self.coordinator.post_task(task)
+        time.sleep(0.15)
+
+        self.mock_engine.play_sound.assert_called_with("assets/audio/alert_high.wav")
+        self.mock_engine.speak.assert_not_called()
+
+    def test_safety_alerts_disabled_during_chime_is_not_spoken(self):
+        """Chuyển sang chế độ tắt cảnh báo trong lúc chuông kêu: câu bị huỷ."""
+        now = time.monotonic()
+        task = AudioTask(
+            priority=AudioPriority.HIGH_RISK,
+            text="người phía trước",
+            sound_file="assets/audio/alert_high.wav",
+            created_at=now,
+            expires_at=now + 2.0,
+            alert_key="người",
+        )
+
+        def mock_wait(*args, **kwargs):
+            self.coordinator.set_safety_alerts_enabled(False)
+
+        self.mock_engine.wait_until_done.side_effect = mock_wait
+        self.coordinator.start()
+        self.coordinator.post_task(task)
+        time.sleep(0.15)
+
+        self.mock_engine.speak.assert_not_called()
 
     def test_valid_task_speaks_after_chime(self):
         """Task còn hạn hợp lệ sau chime phải được gọi speak()."""
