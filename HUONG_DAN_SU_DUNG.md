@@ -514,7 +514,7 @@ camera:
 
 audio:
   voice: "Linh"
-  speech_rate_wpm: 200
+  speech_rate_wpm: 270
 
 runtime:
   preview_width: 800
