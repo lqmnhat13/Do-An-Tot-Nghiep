@@ -10,6 +10,7 @@
   04_dong_thoi_gian_ocr.png  kiem_thu_ocr_bip_app_that.json  dòng thời gian app thật khi đọc chữ
   05_do_tre_dau_cuoi.png     do_tre_dau_cuoi_iphone.json   chặng độ trễ (trung vị) + 30 lượt đầu-cuối
   06_nang_luong.png          nang_luong_{app,nen}.json     công suất cả máy theo thời gian: app vs nền
+  07_nhan_tien.png           currency_tong_hop.json        tỉ lệ đọc đúng theo mệnh giá, KTC Wilson
 Màu: bảng tham chiếu của skill dataviz (xanh #257de0, cam #f47230, đã kiểm tra mù màu); số luôn được
 ghi trên hình vì cam có tương phản < 3:1 với nền trắng.
 """
@@ -262,6 +263,33 @@ def fig_energy(app, nen, out):
     return True
 
 
+def fig_currency(d, out):
+    """Tỉ lệ đọc đúng theo mệnh giá (nhãn gốc, KTC Wilson); trục bắt đầu từ 0,8 nên vẽ điểm, không vẽ cột."""
+    run = d.get("cac_luot", {}).get("goc")
+    if not run:
+        return False
+    per = run["theo_menh_gia_nhan_goc"]
+    names = list(per)
+    fig, ax = plt.subplots(figsize=(8, 3.8))
+    for i, name in enumerate(names):
+        e = per[name]
+        ax.errorbar(i, e["estimate"], yerr=[[max(0.0, e["estimate"] - e["lo"])], [max(0.0, e["hi"] - e["estimate"])]],
+                    fmt="o", color=BLUE, ecolor=INK2, elinewidth=1, capsize=3, markersize=6)
+        ax.text(i, e["lo"] - 0.012, f"{e['k']}/{e['n']}", ha="center", va="top", fontsize=8, color=INK2)
+    ax.set_xticks(range(len(names)), [f"{int(n):,}".replace(",", ".") for n in names])
+    ax.set_ylim(0.8, 1.02)
+    ax.set_ylabel("Tỉ lệ đọc đúng (KTC 95%, Wilson)")
+    ax.set_xlabel("Mệnh giá (đồng)")
+    fixed = run["sau_khi_sua_nhan_thieu"]
+    ax.set_title(f"Nhận tiền YOLO11s, một khung hình, {d['du_lieu']['anh_mot_to']} ảnh test: đúng "
+                 f"{vn(run['theo_nhan_goc']['correct']['estimate'], 3)} theo nhãn gốc, "
+                 f"{vn(fixed['correct']['estimate'], 3)} sau khi sửa nhãn thiếu", loc="left", fontsize=9.5)
+    ax.grid(axis="x", visible=False)
+    fig.savefig(out)
+    plt.close(fig)
+    return True
+
+
 def main():
     d = sys.argv[1]
     out = os.path.join(d, "hinh")
@@ -293,6 +321,9 @@ def main():
     if os.path.exists(pe) and fig_energy(load(pe), load(pn) if os.path.exists(pn) else None,
                                          os.path.join(out, "06_nang_luong.png")):
         made.append("06_nang_luong.png")
+    pm = os.path.join(d, "currency_tong_hop.json")
+    if os.path.exists(pm) and fig_currency(load(pm), os.path.join(out, "07_nhan_tien.png")):
+        made.append("07_nhan_tien.png")
     print("Đã vẽ:", ", ".join(made) or "(không có file kết quả phù hợp)")
 
 

@@ -1,0 +1,360 @@
+{
+  "ngay": "2026-12-09",
+  "weights": "models/weights/vnd_yolo11s.pt (= VND_Object_Detection artifacts/runs/yolo11s_vnd_merged/weights/best.pt)",
+  "conf": 0.5,
+  "device": "mps",
+  "du_lieu": {
+    "anh_mot_to": 835,
+    "anh_khong_tien": 100,
+    "nguon_tien": "VND_Object_Detection data/processed/vnd_merged/images/test, chỉ ảnh có đúng 1 khung nhãn (835/1096); 261 ảnh nhiều tờ bỏ vì script lấy nhãn từ tên tệp",
+    "nguon_khong_tien": "NYU Depth V2 labeled, tập test, cứ 6 ảnh lấy 1 (100 ảnh trong nhà)"
+  },
+  "anh_nhan_thieu_to": [
+    "100000_0536.jpg",
+    "500000_0204.jpg",
+    "500000_0450.jpg",
+    "500000_0489.jpg",
+    "500000_0552.jpg",
+    "500000_0581.jpg",
+    "500000_0678.jpg"
+  ],
+  "ghi_chu_nhan_thieu": "Kiểm tra bằng mắt: các ảnh này có 2–3 tờ nhưng nhãn gốc chỉ ghi 1 tờ; mô hình đọc đúng tờ được ghi nhãn và các tờ còn lại.",
+  "cac_luot": {
+    "goc": {
+      "theo_nhan_goc": {
+        "correct": {
+          "estimate": 0.98562874251497,
+          "lo": 0.9750494004515146,
+          "hi": 0.9917602289647208,
+          "k": 823,
+          "n": 835,
+          "method": "wilson"
+        },
+        "wrong": {
+          "estimate": 0.009580838323353293,
+          "lo": 0.004862594284683925,
+          "hi": 0.018790813246886057,
+          "k": 8,
+          "n": 835,
+          "method": "wilson"
+        },
+        "unclear": {
+          "estimate": 0.004790419161676647,
+          "lo": 0.0018644301847336228,
+          "hi": 0.012252014294641685,
+          "k": 4,
+          "n": 835,
+          "method": "wilson"
+        }
+      },
+      "sau_khi_sua_nhan_thieu": {
+        "correct": {
+          "estimate": 0.9940119760479041,
+          "lo": 0.986059672635782,
+          "hi": 0.9974396421217939,
+          "k": 830,
+          "n": 835,
+          "method": "wilson"
+        },
+        "wrong": {
+          "estimate": 0.0011976047904191617,
+          "lo": 0.0002114379411477011,
+          "hi": 0.0067522842490816,
+          "k": 1,
+          "n": 835,
+          "method": "wilson"
+        },
+        "unclear": {
+          "estimate": 0.004790419161676647,
+          "lo": 0.0018644301847336228,
+          "hi": 0.012252014294641685,
+          "k": 4,
+          "n": 835,
+          "method": "wilson"
+        }
+      },
+      "bao_nham_tren_anh_khong_tien": {
+        "estimate": 0.0,
+        "lo": 0.0,
+        "hi": 0.03699349876899627,
+        "k": 0,
+        "n": 100,
+        "method": "wilson"
+      },
+      "theo_menh_gia_nhan_goc": {
+        "1000": {
+          "estimate": 1.0,
+          "lo": 0.9123783975415363,
+          "hi": 1.0,
+          "k": 40,
+          "n": 40,
+          "method": "wilson"
+        },
+        "2000": {
+          "estimate": 1.0,
+          "lo": 0.9407561312226413,
+          "hi": 1.0,
+          "k": 61,
+          "n": 61,
+          "method": "wilson"
+        },
+        "5000": {
+          "estimate": 1.0,
+          "lo": 0.9449974421664784,
+          "hi": 1.0,
+          "k": 66,
+          "n": 66,
+          "method": "wilson"
+        },
+        "10000": {
+          "estimate": 1.0,
+          "lo": 0.96335935304329,
+          "hi": 1.0,
+          "k": 101,
+          "n": 101,
+          "method": "wilson"
+        },
+        "20000": {
+          "estimate": 0.9811320754716981,
+          "lo": 0.9338007273291197,
+          "hi": 0.9948103912670913,
+          "k": 104,
+          "n": 106,
+          "method": "wilson"
+        },
+        "50000": {
+          "estimate": 1.0,
+          "lo": 0.96821075385171,
+          "hi": 1.0,
+          "k": 117,
+          "n": 117,
+          "method": "wilson"
+        },
+        "100000": {
+          "estimate": 0.9856115107913669,
+          "lo": 0.9490585132932946,
+          "hi": 0.9960452475986156,
+          "k": 137,
+          "n": 139,
+          "method": "wilson"
+        },
+        "200000": {
+          "estimate": 1.0,
+          "lo": 0.9668386524272592,
+          "hi": 0.9999999999999998,
+          "k": 112,
+          "n": 112,
+          "method": "wilson"
+        },
+        "500000": {
+          "estimate": 0.9139784946236559,
+          "lo": 0.8393470693643251,
+          "hi": 0.9557669333520445,
+          "k": 85,
+          "n": 93,
+          "method": "wilson"
+        }
+      },
+      "bo_anh_gan_trung_train(>6 bit pHash)": {
+        "correct": {
+          "estimate": 0.9882154882154882,
+          "lo": 0.9758767683114431,
+          "hi": 0.9942801041900364,
+          "k": 587,
+          "n": 594,
+          "method": "wilson"
+        },
+        "wrong": {
+          "estimate": 0.008417508417508417,
+          "lo": 0.003600662229622565,
+          "hi": 0.019551728217163562,
+          "k": 5,
+          "n": 594,
+          "method": "wilson"
+        },
+        "unclear": {
+          "estimate": 0.003367003367003367,
+          "lo": 0.0009238398955074148,
+          "hi": 0.012192444973677202,
+          "k": 2,
+          "n": 594,
+          "method": "wilson"
+        }
+      },
+      "do_tre_trung_vi_s": 0.044
+    },
+    "1280x720": {
+      "theo_nhan_goc": {
+        "correct": {
+          "estimate": 0.9892215568862276,
+          "lo": 0.9796431266074686,
+          "hi": 0.9943192250979129,
+          "k": 826,
+          "n": 835,
+          "method": "wilson"
+        },
+        "wrong": {
+          "estimate": 0.004790419161676647,
+          "lo": 0.0018644301847336228,
+          "hi": 0.012252014294641685,
+          "k": 4,
+          "n": 835,
+          "method": "wilson"
+        },
+        "unclear": {
+          "estimate": 0.005988023952095809,
+          "lo": 0.0025603578782060323,
+          "hi": 0.013940327364217946,
+          "k": 5,
+          "n": 835,
+          "method": "wilson"
+        }
+      },
+      "sau_khi_sua_nhan_thieu": {
+        "correct": {
+          "estimate": 0.9940119760479041,
+          "lo": 0.986059672635782,
+          "hi": 0.9974396421217939,
+          "k": 830,
+          "n": 835,
+          "method": "wilson"
+        },
+        "wrong": {
+          "estimate": 0.0,
+          "lo": 0.0,
+          "hi": 0.004579481427180631,
+          "k": 0,
+          "n": 835,
+          "method": "wilson"
+        },
+        "unclear": {
+          "estimate": 0.005988023952095809,
+          "lo": 0.0025603578782060323,
+          "hi": 0.013940327364217946,
+          "k": 5,
+          "n": 835,
+          "method": "wilson"
+        }
+      },
+      "bao_nham_tren_anh_khong_tien": {
+        "estimate": 0.0,
+        "lo": 0.0,
+        "hi": 0.03699349876899627,
+        "k": 0,
+        "n": 100,
+        "method": "wilson"
+      },
+      "theo_menh_gia_nhan_goc": {
+        "1000": {
+          "estimate": 1.0,
+          "lo": 0.9123783975415363,
+          "hi": 1.0,
+          "k": 40,
+          "n": 40,
+          "method": "wilson"
+        },
+        "2000": {
+          "estimate": 1.0,
+          "lo": 0.9407561312226413,
+          "hi": 1.0,
+          "k": 61,
+          "n": 61,
+          "method": "wilson"
+        },
+        "5000": {
+          "estimate": 1.0,
+          "lo": 0.9449974421664784,
+          "hi": 1.0,
+          "k": 66,
+          "n": 66,
+          "method": "wilson"
+        },
+        "10000": {
+          "estimate": 1.0,
+          "lo": 0.96335935304329,
+          "hi": 1.0,
+          "k": 101,
+          "n": 101,
+          "method": "wilson"
+        },
+        "20000": {
+          "estimate": 0.9905660377358491,
+          "lo": 0.948486451429492,
+          "hi": 0.9983327283156644,
+          "k": 105,
+          "n": 106,
+          "method": "wilson"
+        },
+        "50000": {
+          "estimate": 1.0,
+          "lo": 0.96821075385171,
+          "hi": 1.0,
+          "k": 117,
+          "n": 117,
+          "method": "wilson"
+        },
+        "100000": {
+          "estimate": 0.9928057553956835,
+          "lo": 0.9603763897814251,
+          "hi": 0.9987289083088838,
+          "k": 138,
+          "n": 139,
+          "method": "wilson"
+        },
+        "200000": {
+          "estimate": 0.9821428571428571,
+          "lo": 0.93721951204693,
+          "hi": 0.9950891885079272,
+          "k": 110,
+          "n": 112,
+          "method": "wilson"
+        },
+        "500000": {
+          "estimate": 0.946236559139785,
+          "lo": 0.8802516120993195,
+          "hi": 0.9768193258936505,
+          "k": 88,
+          "n": 93,
+          "method": "wilson"
+        }
+      },
+      "bo_anh_gan_trung_train(>6 bit pHash)": {
+        "correct": {
+          "estimate": 0.98989898989899,
+          "lo": 0.9781396163576592,
+          "hi": 0.9953626246696876,
+          "k": 588,
+          "n": 594,
+          "method": "wilson"
+        },
+        "wrong": {
+          "estimate": 0.005050505050505051,
+          "lo": 0.0017190829087112705,
+          "hi": 0.01474257048634052,
+          "k": 3,
+          "n": 594,
+          "method": "wilson"
+        },
+        "unclear": {
+          "estimate": 0.005050505050505051,
+          "lo": 0.0017190829087112705,
+          "hi": 0.01474257048634052,
+          "k": 3,
+          "n": 594,
+          "method": "wilson"
+        }
+      },
+      "do_tre_trung_vi_s": 0.034
+    }
+  },
+  "ro_ri_train_test": {
+    "anh_test_gan_trung_train": {
+      "<=0 bit": 22,
+      "<=2 bit": 78,
+      "<=4 bit": 152,
+      "<=6 bit": 241
+    },
+    "nguyen_nhan": "Bộ dữ liệu chia ngẫu nhiên theo ảnh; có ảnh là khung liền kề của cùng một video (vd test 100000_0038 = train ...100000_00529, khung 530/529).",
+    "phuong_phap": "pHash DCT 8x8 (64 bit) trên ảnh xám 32x32, khoảng cách Hamming nhỏ nhất tới 9.465 ảnh train"
+  }
+}

@@ -17,6 +17,56 @@ Quy ước: KTC 95% = khoảng tin cậy 95%; viết dạng "0,59 [0,52; 0,64]".
 
 ---
 
+## Lượt 2026-12-09: nhận mệnh giá tiền (phím M), YOLO11s trên tập test
+
+- **Máy:** MacBook Pro M1 16 GB, env `ai-macbook`, MPS. **Mã:** commit bc73c0b (app không đổi).
+- **Model:** `models/weights/vnd_yolo11s.pt`, giống hệt `best.pt` của lần train `yolo11s_vnd_merged` trong dự án
+  `VND_Object_Detection` (đã so từng byte). Ngưỡng tin cậy 0,5 như app.
+- **Dữ liệu:** tập **test** của bộ gộp `vnd_merged` (1.096 ảnh, mô hình không học trên tập này). Script lấy
+  nhãn từ tên tệp nên chỉ dùng **835 ảnh có đúng một tờ**; 261 ảnh nhiều tờ chưa chấm. Thêm **100 ảnh trong
+  nhà NYU Depth V2** (test, cứ 6 ảnh lấy 1) không có tiền để đo báo nhầm.
+- **Lệnh:** `python evaluation/benchmarks/eval_currency.py --images <thư mục> --size gốc --out ...`
+  (bộ ảnh dựng bằng liên kết mềm tên `<mệnh giá>_<số>.jpg` và `none_nyu_<số>.jpg`, không lưu vào repo).
+- **Số liệu:** `evaluation/results/real_data/2026-12-09/` (mục lục trong `README.md` của thư mục).
+
+![Nhận tiền theo mệnh giá](results/real_data/2026-12-09/hinh/07_nhan_tien.png)
+
+**Kết quả một khung hình** (app còn đòi ≥ 2 khung giống hệt nhau, nên trên camera thật chặt hơn):
+
+| Chỉ số (835 ảnh một tờ) | Theo nhãn gốc | Sau khi sửa nhãn thiếu |
+|---|---|---|
+| Đọc đúng | 823 = **0,986 [0,975; 0,992]** | 830 = **0,994 [0,986; 0,997]** |
+| **Đọc sai** (sai mệnh giá hoặc thừa tờ) | 8 = 0,010 [0,005; 0,019] | **1 = 0,001 [0,000; 0,007]** |
+| Chưa nhận ra (nói "chưa rõ", chấp nhận được) | 4 = 0,005 [0,002; 0,012] | 4 |
+| Báo nhầm có tiền trên 100 ảnh không tiền | **0/100** [0,000; 0,037] | |
+| Độ trễ một khung (trung vị) | 44 ms | |
+
+KTC 95% Wilson. Theo mệnh giá (nhãn gốc): 1.000, 2.000, 5.000, 10.000, 50.000, 200.000 đúng 100%;
+20.000 104/106; 100.000 137/139; **500.000 85/93** (thấp nhất).
+
+**Phân tích 8 ca "đọc sai":** xem từng ảnh bằng mắt.
+- **7 ca là nhãn thiếu, không phải lỗi mô hình:** ảnh có 2–3 tờ nhưng nhãn gốc chỉ ghi một tờ; mô hình đọc
+  đúng tờ được ghi nhãn và cả các tờ còn lại (`100000_0536`, `500000_0204/0450/0489/0552/0581/0678`).
+  Vì vậy 500.000 thấp chủ yếu do nhãn, không do mô hình.
+- **1 lỗi thật:** tờ 20.000 cầm nghiêng gần như thấy cạnh, bị đọc thành 500.000 (độ tin cậy 0,63). Trên
+  camera thật, app chỉ nói khi 2 khung hình cho cùng kết quả, nên lỗi một khung kiểu này khó lọt ra loa.
+
+**Rò rỉ train/test (cần ghi vào khoá luận):** bộ dữ liệu gộp chia ngẫu nhiên theo ảnh, có ảnh test là khung
+liền kề của cùng video với ảnh train (vd. khung 530 ở test, khung 529 ở train). So pHash 64 bit với 9.465
+ảnh train: 22 ảnh test trùng hẳn, 78 cách ≤ 2 bit, 152 cách ≤ 4 bit. **Bỏ các ảnh cách ≤ 6 bit (còn 594 ảnh),
+kết quả gần như không đổi:** đúng 0,988 [0,976; 0,994], sai 5 (cả 5 đều nằm trong 7 ca nhãn thiếu ở trên).
+Nghĩa là con số không bị thổi phồng do rò rỉ, nhưng tập test vẫn cùng nguồn (Roboflow) với tập train.
+
+**Lượt phụ `--size 1280x720`** (mặc định của script; kéo ảnh vuông 640×640 thành 16:9 nên méo tờ tiền):
+đúng 826, sai 4 (cả 4 là nhãn thiếu), chưa rõ 5, báo nhầm 0/100. Kết luận không đổi.
+
+**Thay cho số nào trong khoá luận:** mục nhận tiền chưa có số liệu → dùng bảng trên, nêu rõ "một khung hình,
+tập test cùng nguồn, ảnh một tờ". **Chưa đo:** 261 ảnh nhiều tờ (cần chấm theo tập tờ, không theo tên tệp);
+tiền chụp bằng camera iPhone của app trong điều kiện thật (tối, nhàu, gập, che một phần); kiểm tra luật 2 khung
+trên video; mệnh giá 100 đồng/200 đồng/tiền cotton cũ không có trong 9 lớp.
+
+---
+
 ## Lượt 2026-12-07: VQA (phím Q) với trường hợp thực tế — câu hỏi nói và ảnh khó
 
 - **Máy:** MacBook Pro M1 16 GB, env `ai-macbook`; Qwen2.5-VL-3B 4-bit (MLX); ảnh 640×480 như pipeline.
