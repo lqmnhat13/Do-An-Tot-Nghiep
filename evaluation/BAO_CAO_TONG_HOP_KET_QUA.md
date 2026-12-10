@@ -137,7 +137,7 @@ sâu không nạp được.
 **Đánh đổi:**
 - Khởi động chậm thêm khoảng 2 s (đo được). Bộ nhớ 3,1 GB bị chiếm ngay từ đầu, nhưng trước đây sau lần hỏi
   đầu cũng chiếm chừng đó và không bao giờ giải phóng.
-- Lệch với quy tắc AGENTS.md "large models must lazy-load": làm theo yêu cầu của người dùng. Fallback vẫn giữ
+- Quy tắc "model lớn phải lazy-load" trong AGENTS.md đã thêm ngoại lệ cho trường hợp này. Fallback vẫn giữ
   (nạp hỏng thì app vẫn chạy, lần hỏi đầu thử lại hoặc dùng phương án dự phòng). `vqa.preload: false` để quay
   lại nạp khi cần.
 
