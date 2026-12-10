@@ -33,6 +33,7 @@ class AlertAggregator:
         max_depth_age_ms: Optional[float] = None,
         max_alert_age_ms: Optional[float] = None,
         revoke_grace_sec: float = 0.4,
+        new_object_min_gap_sec: float = 0.0,
     ):
         self.risk_fsm = risk_fsm
         self.alert_lifetime_sec = alert_lifetime_sec
@@ -44,6 +45,12 @@ class AlertAggregator:
         self.revoke_grace_sec = revoke_grace_sec
         self._last_high_seen: Dict[str, float] = {}
         self._last_not_valid_time = float("-inf")
+        # Vật HIGH loại mới (chưa báo trong khoảng nghỉ) được vượt khoảng nghỉ toàn cục khi câu
+        # trước đã cách ít nhất new_object_min_gap_sec (đủ nghe hết chuông + câu ~0.93 s).
+        # 0 = tắt. So theo tên loại vật, không theo track id: ByteTrack hay đổi id của cùng một
+        # vật, so theo track sẽ đọc lặp "ghế phía trước".
+        self.new_object_min_gap_sec = new_object_min_gap_sec
+        self._last_alert_by_class: Dict[str, float] = {}
 
         if max_source_age_sec is not None:
             self.max_source_age_sec = max_source_age_sec
@@ -93,6 +100,15 @@ class AlertAggregator:
             return None
         return set(self._last_high_seen)
 
+    def _new_object_candidates(self, candidates: List[RiskAssessment], now: float,
+                               time_since_global: float) -> List[RiskAssessment]:
+        """Ứng viên (đã xếp hạng) thuộc loại vật chưa được báo trong khoảng nghỉ toàn cục."""
+        if self.new_object_min_gap_sec <= 0.0 or time_since_global < self.new_object_min_gap_sec:
+            return []
+        return [a for a in candidates
+                if now - self._last_alert_by_class.get(a.class_name, float("-inf"))
+                >= self.global_alert_interval_sec]
+
     def release_global_interval(self) -> None:
         """Câu cảnh báo trước bị huỷ/không phát: không giữ khoảng nghỉ toàn cục cho nó."""
         self._last_global_alert_time = 0.0
@@ -130,7 +146,10 @@ class AlertAggregator:
                 # Cho phép vượt khoảng nghỉ nếu là HIGH khẩn cấp mà cảnh báo trước đó không phải HIGH
                 is_escalation = (top_risk.risk_level == RiskLevel.HIGH and self._last_alert_risk_level != RiskLevel.HIGH)
                 if not is_escalation:
-                    return None
+                    new_objects = self._new_object_candidates(active_candidates, now, time_since_global)
+                    if not new_objects:
+                        return None
+                    top_risk = new_objects[0]
 
         # 4. Câu ngắn: tên vật trước, rồi hướng; không đọc khoảng cách mét
         alert_text = self.format_alert_text(top_risk.class_name, top_risk.direction)
@@ -146,6 +165,7 @@ class AlertAggregator:
         self.risk_fsm.mark_alert_triggered(t_id, now, risk_level=top_risk.risk_level)
         self._last_global_alert_time = now
         self._last_alert_risk_level = top_risk.risk_level
+        self._last_alert_by_class[top_risk.class_name] = now
 
         priority = AudioPriority.HIGH_RISK
 

@@ -60,7 +60,7 @@ Hình được vẽ bằng [docs/ve_so_do_kien_truc.py](docs/ve_so_do_kien_truc.
 | **Detection** (`DetectionWorker`) | YOLOv8s → ByteTrack → bộ đồng bộ ghép với bản đồ độ sâu (kiểm tra độ lệch và tuổi dữ liệu) → Risk FSM → gom cảnh báo → hàng đợi âm thanh. |
 | **Tác vụ theo yêu cầu** | OCR / VQA / tiền, mỗi lần một tác vụ, có giới hạn thời gian (OCR 30 s, VQA 60 s). Kết quả của tác vụ đã bị hủy hoặc bị thay thế không được đọc ra. |
 | **Âm thanh** (`AudioCoordinator`) | Hàng đợi ưu tiên: cảnh báo HIGH > trạng thái hệ thống > kết quả theo yêu cầu > thông tin. Có chống lặp, hết hạn và ngắt lời. Câu cảnh báo được dựng sẵn thành clip lúc khởi động và phát qua một luồng âm thanh luôn mở (~70 ms thay vì ~870 ms khi gọi lệnh `say` mỗi lần). |
-| **Giám sát** (`HealthMonitor`) | Kiểm tra mỗi 0,5 s; báo mất camera, độ sâu hoặc phát hiện quá `watchdog_timeout_sec` (3 s), nhắc lại mỗi 10 s và báo khi hoạt động lại. |
+| **Giám sát** (`HealthMonitor`) | Kiểm tra mỗi 0,5 s; báo mất camera, độ sâu hoặc phát hiện quá `warning_data_timeout_sec` (1,5 s, chế độ Cảnh báo) hoặc `watchdog_timeout_sec` (3 s, OCR/VQA/tiền); khung quá tối (độ sáng < `dark_frame_luma` = 10) thì nói "Quá tối…" thay vì cảnh báo theo độ sâu giả. Nhắc lại mỗi 10 s và báo khi hoạt động lại. |
 
 ### Quy tắc đánh giá rủi ro
 
@@ -216,6 +216,7 @@ Các tham số hay điều chỉnh:
 | `risk_fsm.distance_threshold_high_m` | `1.5` | Khoảng cách kích hoạt cảnh báo HIGH. |
 | `walking_corridor` | đáy 60%, đỉnh 20% bề rộng ảnh | Hành lang xét vật cản; chỉnh theo vị trí gắn camera. |
 | `track_alert_cooldown_sec` / `global_alert_interval_sec` | `4.0` / `3.5` | Khoảng cách tối thiểu giữa các lần cảnh báo. |
+| `new_object_min_gap_sec` | `1.2` | Vật HIGH loại khác (chưa báo trong 3,5 s) được báo ngay sau câu trước ≥ 1,2 s, không chờ hết khoảng nghỉ. |
 | `safety.on_demand_high_alert` | `earcon` | Cách báo HIGH khi đọc chữ / hỏi đáp / đọc tiền: `earcon` (bíp song song), `speech` (đọc bằng lời, ngắt kết quả), `off` (tắt tới khi bấm `C`). |
 | `safety.auto_return_warning_sec` | `8` | Số giây loa im trước khi tự trở về chế độ Cảnh báo (`0` = chỉ về khi bấm `C`). |
 | `safety.reading_mode_ignore_classes` | vật cản chung, điện thoại, laptop, ti vi | Không báo các vật này khi đọc chữ / tiền, vì người dùng cố ý cầm chúng sát camera. |

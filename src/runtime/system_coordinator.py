@@ -1,3 +1,4 @@
+import dataclasses
 import threading
 import time
 from typing import TYPE_CHECKING, Optional, Dict, Any, List, Tuple
@@ -19,7 +20,7 @@ from src.tracking.byte_tracker import ByteTrackerAdapter
 from src.depth.depth_estimator import DepthEstimator
 from src.depth.roi_extractor import ROIExtractor
 from src.fusion.spatial_zones import SpatialZones
-from src.fusion.synchronizer import Synchronizer
+from src.fusion.synchronizer import Synchronizer, SynchronizedPair
 from src.fusion.risk_fsm import RiskFSM
 from src.fusion.alert_aggregator import AlertAggregator
 from src.ocr.ocr_service import OCRService
@@ -125,6 +126,8 @@ class SystemCoordinator:
                  "hãy dừng lại và dùng gậy dò đường.",
         "detection": "Bộ nhận diện vật cản bị gián đoạn. Cảnh báo vật cản đang tạm ngừng, "
                      "hãy dừng lại và dùng gậy dò đường.",
+        "dark": "Quá tối, camera không nhìn rõ. Cảnh báo vật cản đang tạm ngừng, "
+                "hãy dừng lại và dùng gậy dò đường.",
     }
     RECOVERED_WARNING = "Cảnh báo vật cản đã hoạt động trở lại."
     RECOVERED_OTHER = "Hệ thống đã hoạt động trở lại."
@@ -148,7 +151,9 @@ class SystemCoordinator:
         high_alerts_in_on_demand: bool = False,
         reading_mode_ignored_alerts: Optional[List[str]] = None,
         on_demand_high_alert: Optional[str] = None,
-        auto_return_warning_sec: float = 0.0
+        auto_return_warning_sec: float = 0.0,
+        warning_data_timeout_sec: Optional[float] = None,
+        dark_frame_luma: float = 0.0
     ):
         self.camera_manager = camera_manager
         self.detector = detector
@@ -186,6 +191,16 @@ class SystemCoordinator:
 
         self.metrics = PerformanceMetrics()
         self.watchdog = Watchdog(timeout_sec=watchdog_timeout_sec)
+        # Chế độ Cảnh báo (người dùng đang đi, không có model nặng chạy cùng) báo mất dữ liệu sớm
+        # hơn: khoảng hở VALID khi khỏe đo được <= 0.55 s. OCR/VQA/tiền giữ watchdog_timeout_sec vì
+        # lần VQA đầu nạp MLX làm pipeline hở ~1.9 s, báo ở đó sẽ là báo nhầm và cắt câu trả lời.
+        self.warning_data_timeout_sec = min(
+            watchdog_timeout_sec,
+            warning_data_timeout_sec if warning_data_timeout_sec else watchdog_timeout_sec)
+        # > 0: khung có độ sáng trung bình (0-255) dưới mức này thì cặp dữ liệu bị hạ thành
+        # DEGRADED. Khung gần đen làm Depth Anything thấy "vật cản gần" giả (NYU làm tối tới độ
+        # sáng ~3: 12/119 ảnh báo giả); tới ~9 thì vẫn như ảnh gốc. 0 = tắt.
+        self.dark_frame_luma = max(0.0, float(dark_frame_luma or 0.0))
 
         # Bộ đệm riêng cho detection và depth
         self.buf_detection: BoundedBuffer[FramePacket] = BoundedBuffer(maxsize=2)
@@ -233,6 +248,8 @@ class SystemCoordinator:
         self._camera_lost = False
         self._camera_back_at: Optional[float] = None
         self._last_status_time = float("-inf")
+        # Khung gần nhất quá tối (ghi bởi luồng detection, đọc bởi luồng giám sát; giữ _state_lock).
+        self._frame_dark = False
 
     def is_on_demand_active(self) -> bool:
         """Kiểm tra xem hệ thống có đang trong tác vụ On-Demand (VQA/OCR) hay không."""
@@ -502,15 +519,22 @@ class SystemCoordinator:
             return True
 
     def _diagnose(self, now: float) -> Optional[str]:
-        """Trả về 'camera' | 'detection' | 'depth' khi cảnh báo vật cản không còn tin cậy."""
+        """Trả về 'camera' | 'detection' | 'depth' | 'dark' khi cảnh báo vật cản không còn tin cậy."""
         with self._state_lock:
             started_at = self._started_at
             last_valid = self._last_valid_pair_time
+            mode = self._selected_mode
+            frame_dark = self._frame_dark
+        timeout = (self.warning_data_timeout_sec if mode == "WARNING"
+                   else self.watchdog.timeout_sec)
         if started_at is None or now - started_at < self.STARTUP_GRACE_SEC:
             return None
         packet = self.camera_manager.get_latest_frame()
+        # Không dài hơn ngưỡng watchdog: nếu không, camera ngừng ra khung sẽ bị báo nhầm là
+        # "độ sâu gián đoạn" (hết cặp VALID) trước khi kịp nhận ra là mất camera.
+        camera_timeout = min(self.CAMERA_TIMEOUT_SEC, timeout)
         if (not self.camera_manager.is_alive() or packet is None
-                or now - packet.timestamp_mono > self.CAMERA_TIMEOUT_SEC):
+                or now - packet.timestamp_mono > camera_timeout):
             self._camera_lost = True
             return "camera"
         # Camera vừa có lại: detection/depth cần chút thời gian mới ra cặp VALID. Vẫn coi là sự cố
@@ -529,14 +553,14 @@ class SystemCoordinator:
         load_error = getattr(self.depth_estimator, "load_error", None)
         if isinstance(load_error, str) and load_error:
             return "depth"
-        health = self.watchdog.check_health()
+        health = self.watchdog.check_health(timeout_sec=timeout)
         if not health.get("detection_worker", False):
             return "detection"
         if not health.get("depth_worker", False):
             return "depth"
         # Depth còn chạy nhưng cặp detection–depth không còn VALID (stale/degraded).
-        if now - (last_valid if last_valid is not None else started_at) > self.watchdog.timeout_sec:
-            return "depth"
+        if now - (last_valid if last_valid is not None else started_at) > timeout:
+            return "dark" if frame_dark else "depth"
         return None
 
     def _check_health(self, now: float) -> Optional[str]:
@@ -652,8 +676,9 @@ class SystemCoordinator:
                 # 2. Tracking qua ByteTrack
                 tracked_det = self.tracker.update(raw_det)
 
-                # 3. Synchronizer ghép cặp với Depth map tương ứng
-                sync_pair = self.synchronizer.synchronize(tracked_det)
+                # 3. Synchronizer ghép cặp với Depth map tương ứng; khung quá tối -> DEGRADED
+                sync_pair = self._apply_light_gate(
+                    packet, self.synchronizer.synchronize(tracked_det))
 
                 # 4. Risk Fusion FSM đánh giá rủi ro
                 assessments = self.risk_fsm.update(sync_pair)
@@ -678,6 +703,19 @@ class SystemCoordinator:
 
             except Exception as e:
                 print(f"[DetectionWorker] Lỗi suy luận và fusion: {e}")
+
+    def _apply_light_gate(self, packet: FramePacket, pair: SynchronizedPair) -> SynchronizedPair:
+        """Hạ cặp VALID thành DEGRADED khi khung quá tối: không cảnh báo theo độ sâu giả, và
+        không coi sự im lặng là an toàn (luồng giám sát nói "quá tối" sau khi hết ngưỡng chờ)."""
+        if self.dark_frame_luma <= 0:
+            return pair
+        # Lấy mẫu thưa cho nhanh (~0.1 ms); trung bình 3 kênh đủ để phân biệt khung gần đen.
+        dark = float(packet.image[::8, ::8].mean()) < self.dark_frame_luma
+        with self._state_lock:
+            self._frame_dark = dark
+        if dark and pair.data_quality == DataQuality.VALID:
+            return dataclasses.replace(pair, data_quality=DataQuality.DEGRADED)
+        return pair
 
     def _post_safety_alert(self, assessments: List[RiskAssessment],
                            data_quality: Optional[DataQuality] = None) -> None:

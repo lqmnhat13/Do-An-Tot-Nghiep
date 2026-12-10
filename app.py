@@ -164,7 +164,8 @@ def main():
         max_detection_age_ms=max_detection_age_ms,
         max_depth_age_ms=max_depth_age_ms,
         max_alert_age_ms=max_alert_age_ms,
-        revoke_grace_sec=float(agg_cfg.get("revoke_grace_sec", 0.4))
+        revoke_grace_sec=float(agg_cfg.get("revoke_grace_sec", 0.4)),
+        new_object_min_gap_sec=float(agg_cfg.get("new_object_min_gap_sec", 0.0))
     )
 
     # 5. Audio Coordinator
@@ -232,6 +233,8 @@ def main():
         ocr_service=ocr_service,
         vqa_service=vqa_service,
         watchdog_timeout_sec=float(app_cfg.get("runtime", {}).get("watchdog_timeout_sec", 3.0)),
+        warning_data_timeout_sec=float(app_cfg.get("runtime", {}).get("warning_data_timeout_sec", 0.0)) or None,
+        dark_frame_luma=float(app_cfg.get("runtime", {}).get("dark_frame_luma", 0.0)),
         voice_recorder=voice_recorder,
         transcriber=transcriber,
         currency_service=currency_service,

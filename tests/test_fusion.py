@@ -555,5 +555,56 @@ class TestFusion(unittest.TestCase):
         self.assertIsNotNone(task5)
         self.assertEqual(task5.text, "tường phía trước")
 
+    def _high(self, track_id, class_name, t, direction=Direction.CENTER):
+        return RiskAssessment(
+            track_id=track_id, class_name=class_name, direction=direction,
+            risk_level=RiskLevel.HIGH, data_quality=DataQuality.VALID,
+            relative_proximity=0.9, proximity_desc="gần", reason="test",
+            source_timestamp=t, expires_at=t + 2.0,
+        )
+
+    def _spaced_aggregator(self):
+        return AlertAggregator(
+            risk_fsm=self.fsm, alert_lifetime_sec=3.0, global_alert_interval_sec=3.5,
+            new_object_min_gap_sec=1.2, max_source_age_sec=1.0,
+        )
+
+    def test_new_object_class_bypasses_global_interval_after_min_gap(self):
+        """Vật HIGH loại khác xuất hiện sau câu trước >= 1.2 s được báo ngay, không chờ hết 3.5 s.
+
+        Trước đây cảnh báo trước luôn là HIGH nên ngoại lệ "leo thang" không bao giờ đúng:
+        ghế xuất hiện ở 1 m ngay sau câu "người phía trước" bị im lặng tới 3.5 s.
+        """
+        agg = self._spaced_aggregator()
+        t0 = 200.0
+        first = agg.aggregate([self._high(1, "người", t0)], current_mono=t0)
+        self.assertEqual(first.text, "người phía trước")
+
+        # Vẫn trong khoảng tối thiểu: không chồng câu.
+        self.assertIsNone(agg.aggregate([self._high(2, "ghế", t0 + 0.8)], current_mono=t0 + 0.8))
+
+        task = agg.aggregate([self._high(2, "ghế", t0 + 1.3)], current_mono=t0 + 1.3)
+        self.assertIsNotNone(task)
+        self.assertEqual(task.text, "ghế phía trước")
+
+    def test_same_class_new_track_still_waits_for_global_interval(self):
+        """Cùng loại vật nhưng track mới (ByteTrack đổi id) không được vượt khoảng nghỉ: tránh lặp câu."""
+        agg = self._spaced_aggregator()
+        t0 = 300.0
+        self.assertIsNotNone(agg.aggregate([self._high(1, "ghế", t0)], current_mono=t0))
+        self.assertIsNone(agg.aggregate([self._high(7, "ghế", t0 + 2.0)], current_mono=t0 + 2.0))
+        self.assertIsNotNone(agg.aggregate([self._high(7, "ghế", t0 + 3.6)], current_mono=t0 + 3.6))
+
+    def test_new_class_preferred_over_old_class_during_interval(self):
+        """Trong khoảng nghỉ, vật loại mới được chọn dù vật cũ (track mới) gần hơn."""
+        agg = self._spaced_aggregator()
+        t0 = 400.0
+        agg.aggregate([self._high(1, "người", t0)], current_mono=t0)
+        old_class = self._high(5, "người", t0 + 1.5)
+        new_class = self._high(6, "ghế", t0 + 1.5, direction=Direction.LEFT)
+        task = agg.aggregate([old_class, new_class], current_mono=t0 + 1.5)
+        self.assertIsNotNone(task)
+        self.assertEqual(task.text, "ghế bên trái")
+
 if __name__ == "__main__":
     unittest.main()

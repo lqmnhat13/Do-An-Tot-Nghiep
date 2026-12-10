@@ -90,6 +90,7 @@ def main():
         max_detection_age_ms=float(sc.get("max_detection_age_ms", 1000)),
         max_depth_age_ms=float(sc.get("max_depth_age_ms", 1200)),
         max_alert_age_ms=float(sc.get("max_alert_age_ms", 1500)),
+        new_object_min_gap_sec=float(ac.get("new_object_min_gap_sec", 0.0)),
     )
     erosion = float(cfg["model"]["depth"].get("roi_erosion_ratio", 0.15))
 
