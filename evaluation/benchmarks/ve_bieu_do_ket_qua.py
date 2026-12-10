@@ -11,6 +11,7 @@
   05_do_tre_dau_cuoi.png     do_tre_dau_cuoi_iphone.json   chặng độ trễ (trung vị) + 30 lượt đầu-cuối
   06_nang_luong.png          nang_luong_{app,nen}.json     công suất cả máy theo thời gian: app vs nền
   07_nhan_tien.png           currency_tong_hop.json        tỉ lệ đọc đúng theo mệnh giá, KTC Wilson
+  08_nap_san.png             nap_san_mo_hinh.json          khởi động và lần dùng đầu: nạp khi bấm vs nạp sẵn
 Màu: bảng tham chiếu của skill dataviz (xanh #257de0, cam #f47230, đã kiểm tra mù màu); số luôn được
 ghi trên hình vì cam có tương phản < 3:1 với nền trắng.
 """
@@ -290,6 +291,37 @@ def fig_currency(d, out):
     return True
 
 
+def fig_preload(d, out):
+    """Hai chuỗi (nạp ở lần bấm đầu / nạp sẵn), cùng đơn vị giây, một trục."""
+    solo, app = d.get("do_rieng_tung_mo_hinh_giay"), d.get("app_that_giay")
+    if not solo or not app:
+        return False
+    def med(v):
+        v = sorted(v)
+        return v[len(v) // 2]
+    groups = [("Khởi động app\n(tới \"sẵn sàng\")", med(app["san_sang"]["cu"]), med(app["san_sang"]["nap_san"])),
+              ("PhoWhisper\nlần đầu", solo["phowhisper_3s_am_thanh"]["cu"][0], solo["phowhisper_3s_am_thanh"]["nap_san"][0]),
+              ("VQA lần đầu\n(trên app, gồm 2,35 s\nthông báo chế độ)", app["vqa_lan_1_ket_qua"]["cu"], app["vqa_lan_1_ket_qua"]["nap_san"]),
+              ("Nhận tiền\nlần đầu", solo["tien_khung_1280x720"]["cu"][0], solo["tien_khung_1280x720"]["nap_san"][0])]
+    fig, ax = plt.subplots(figsize=(8, 3.8))
+    w = 0.36
+    for k, (label, color) in enumerate((("Nạp ở lần bấm đầu", SLOTS[0]), ("Nạp sẵn lúc khởi động", SLOTS[1]))):
+        xs = [i + (k - 0.5) * (w + 0.03) for i in range(len(groups))]
+        vals = [g[1 + k] for g in groups]
+        ax.bar(xs, vals, width=w, color=color, label=label)
+        for x, v in zip(xs, vals):
+            ax.text(x, v + 0.15, vn(v, 2), ha="center", va="bottom", fontsize=8.5, color=INK)
+    ax.set_xticks(range(len(groups)), [g[0] for g in groups], fontsize=8.5)
+    ax.set_ylabel("Giây (trung vị nếu nhiều lượt)")
+    ax.legend(frameon=False, fontsize=8.5, loc="upper right")
+    ax.set_title("Nạp sẵn mô hình theo yêu cầu: khởi động lâu hơn, lần bấm đầu không phải chờ nạp",
+                 loc="left", fontsize=9.5)
+    ax.grid(axis="x", visible=False)
+    fig.savefig(out)
+    plt.close(fig)
+    return True
+
+
 def main():
     d = sys.argv[1]
     out = os.path.join(d, "hinh")
@@ -324,6 +356,9 @@ def main():
     pm = os.path.join(d, "currency_tong_hop.json")
     if os.path.exists(pm) and fig_currency(load(pm), os.path.join(out, "07_nhan_tien.png")):
         made.append("07_nhan_tien.png")
+    pp = os.path.join(d, "nap_san_mo_hinh.json")
+    if os.path.exists(pp) and fig_preload(load(pp), os.path.join(out, "08_nap_san.png")):
+        made.append("08_nap_san.png")
     print("Đã vẽ:", ", ".join(made) or "(không có file kết quả phù hợp)")
 
 

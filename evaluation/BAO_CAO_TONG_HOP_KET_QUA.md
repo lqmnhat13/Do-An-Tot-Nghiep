@@ -17,6 +17,46 @@ Quy ước: KTC 95% = khoảng tin cậy 95%; viết dạng "0,59 [0,52; 0,64]".
 
 ---
 
+## Lượt 2026-12-10: nạp sẵn mô hình theo yêu cầu (VQA, PhoWhisper, tiền) lúc khởi động
+
+- **Máy:** MacBook Pro M1 16 GB, env `ai-macbook`, MPS/MLX. **Mã:** commit chứa mục này (trên ab18d1b).
+- **Thay đổi:** `runtime.preload_on_demand_models: true` (`src/runtime/preload.py`). Trước khi báo "sẵn sàng",
+  app nạp và chạy thử lần lượt VQA (MLX), PhoWhisper và mô hình tiền (khung 1280×720 và 640×480). Việc nạp
+  chạy tuần tự ở luồng chính: nạp ở luồng nền thì import `transformers` song song làm mô hình độ sâu nạp hỏng.
+- **Số liệu:** `evaluation/results/real_data/2026-12-10/nap_san_mo_hinh.json`. Tệp mô hình đã nằm trong bộ nhớ
+  đệm của macOS; khởi động lạnh (vừa bật máy) chưa đo.
+- **Kiểm thử:** 412 test qua (thêm 10), lint CI 0 lỗi.
+
+![Nạp sẵn](results/real_data/2026-12-10/hinh/08_nap_san.png)
+
+| | Nạp ở lần bấm đầu (cũ) | Nạp sẵn |
+|---|---|---|
+| Khởi động tới "sẵn sàng" (3 lượt) | 6,7 / 7,1 / 7,7 s | 12,1 / 14,9 / 16,3 s |
+| PhoWhisper, lần đầu / lần hai (đo riêng) | 5,05 / 1,17 s | **1,38** / 1,05 s |
+| VQA cùng câu hỏi, lần đầu / lần hai (app thật, gồm 2,35 s thông báo chế độ) | 7,29 / 5,53 s | **5,75** / 4,37 s |
+| Nhận tiền khung 1280×720, lần đầu / lần hai (đo riêng) | 2,00 / 0,03 s | **0,04** / 0,07 s |
+| Khoảng hở lớn nhất của khâu cảnh báo khi dùng OCR/VQA/tiền (3 lượt) | 0,84 / 1,84 / 0,84 s | 0,31 / 0,42 / 0,32 s |
+| OCR (Space), từ lúc bấm tới kết quả | 3,62 s | 3,64 s (Vision vốn đã khởi động sẵn) |
+
+**Đọc kết quả:**
+- Lần bấm Q đầu (hỏi bằng giọng nói) nhanh hơn khoảng **5 s** (PhoWhisper ~3,7 s + VQA ~1,5 s). Lần bấm M
+  trong 8 s đầu nhanh hơn 2 s. Bấm M sau 8 s thì như cũ, vì trước đây mô hình tiền đã được chạy thử ở nền.
+- VQA lần đầu vẫn chậm hơn lần hai 0,5–1,4 s dù đã chạy thử. Đo riêng chỉ VQA thì không chênh (2,81 / 2,70 s),
+  nên nhiều khả năng do YOLO và mô hình độ sâu chạy GPU liên tục xen giữa.
+- Việc nạp không còn chiếm GPU khi người dùng đang dùng app. Lượt cũ có lần khâu cảnh báo hở 1,84 s; trước đó
+  đã đo được tới 3,57 s.
+- **Phần chờ lớn nhất khi bấm phím không phải do mô hình:** từ lúc bấm Space/Q/M tới lúc bắt đầu xử lý luôn
+  mất **2,35 s** để đọc câu thông báo chế độ (ví dụ "Chế độ hỏi đáp, cảnh báo bằng tiếng bíp"). Chưa thay đổi.
+
+**Đánh đổi:** khởi động lâu hơn 5–9 s; giữ sẵn khoảng 4 GB bộ nhớ (VQA 3,1 GB đo được, PhoWhisper-small float32
+khoảng 1 GB ước tính). Trước đây mức bộ nhớ này cũng bị chiếm sau lần bấm Q đầu và không giải phóng.
+
+**Gợi ý viết:** "Các mô hình chỉ dùng khi người dùng yêu cầu (hỏi đáp thị giác, nhận dạng giọng nói, nhận diện
+tiền) được nạp sẵn khi khởi động. Nhờ vậy lần hỏi bằng giọng nói đầu tiên nhanh hơn khoảng 5 s, và việc nạp
+mô hình không làm gián đoạn khâu cảnh báo vật cản; đổi lại, thời gian khởi động tăng từ khoảng 7 s lên 12–16 s."
+
+---
+
 ## Lượt 2026-12-09: nhận mệnh giá tiền (phím M), YOLO11s trên tập test
 
 - **Máy:** MacBook Pro M1 16 GB, env `ai-macbook`, MPS. **Mã:** commit bc73c0b (app không đổi).

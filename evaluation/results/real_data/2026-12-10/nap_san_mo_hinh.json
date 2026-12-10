@@ -1,0 +1,22 @@
+{
+ "mo_ta": "Độ trễ lần dùng đầu của mô hình theo yêu cầu khi nạp ở lần bấm đầu (cũ) và khi nạp sẵn lúc khởi động (runtime.preload_on_demand_models). MacBook Pro M1 16 GB, MPS/MLX, tệp mô hình đã nằm trong bộ nhớ đệm của macOS (chưa đo khởi động lạnh).",
+ "do_rieng_tung_mo_hinh_giay": {
+  "ghi_chu": "Một tiến trình, chỉ mô hình đó (cũ) hoặc sau preload_on_demand_models (mới). Lần 1 / lần 2.",
+  "phowhisper_3s_am_thanh": {"cu": [5.05, 1.17], "nap_san": [1.38, 1.05]},
+  "vqa_cung_cau_hoi": {"cu": [7.21, 2.96], "nap_san": [3.59, 2.63], "nap_san_chi_vqa": [2.81, 2.70]},
+  "tien_khung_1280x720": {"cu": [2.00, 0.03], "nap_san": [0.04, 0.07]}
+ },
+ "app_that_giay": {
+  "ghi_chu": "App thật trên video tổng hợp, bấm OCR -> VQA -> VQA (cùng câu 'Phía trước có gì?') -> tiền. 'kết quả' = từ lúc bấm phím tới lúc bắt đầu đọc kết quả, gồm ~2,35 s đọc câu thông báo chế độ. Mốc sẵn sàng tính từ đầu script (gồm import).",
+  "san_sang": {"cu": [6.7, 7.1, 7.7], "nap_san": [12.1, 14.9, 16.3]},
+  "vqa_lan_1_ket_qua": {"cu": 7.29, "nap_san": 5.75},
+  "vqa_lan_2_ket_qua": {"cu": 5.53, "nap_san": 4.37},
+  "vqa_xu_ly_tu_dang_quan_sat_toi_tra_loi": {"nap_san_lan_1": 2.93, "nap_san_lan_2": 2.40},
+  "bam_phim_toi_bat_dau_xu_ly": 2.35,
+  "khoang_ho_lon_nhat_giua_hai_cap_valid": {"cu": [0.84, 1.84, 0.84], "nap_san": [0.31, 0.42, 0.32]},
+  "su_co_giam_sat": {"cu": 0, "nap_san": 0},
+  "ocr_ket_qua": {"cu": 3.62, "nap_san": 3.64},
+  "tien_ket_qua_bam_sau_8s": {"cu": 3.77, "nap_san": 3.76}
+ },
+ "bo_nho_uoc_tinh_gb": {"vqa_mlx_do_duoc": 3.1, "phowhisper_small_fp32_uoc_tinh": 1.0}
+}
