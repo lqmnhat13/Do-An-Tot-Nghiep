@@ -17,6 +17,108 @@ Quy ước: KTC 95% = khoảng tin cậy 95%; viết dạng "0,59 [0,52; 0,64]".
 
 ---
 
+## Lượt 2026-12-10: sửa tận gốc ba lỗi của khâu cảnh báo, kèm số đo kiểm chứng
+
+- **Máy:** MacBook Pro M1 16 GB, env `ai-macbook`, MPS. **Mã:** sửa trên commit 0b43d15 (commit chứa mục này).
+- **Thư mục số liệu:** `evaluation/results/real_data/2026-12-10/` (mục lục trong `README.md` của thư mục).
+- **Kiểm thử:** toàn bộ 413 test qua (gồm 11 test mới), lint CI 0 lỗi.
+
+### Tóm tắt: thay đổi gì, số nào trong khoá luận bị ảnh hưởng
+
+| Lỗi | Trước | Sau | Ảnh hưởng số trong bài |
+|---|---|---|---|
+| Vật nguy hiểm thứ hai bị im lặng | Vật HIGH loại khác xuất hiện trong 3,5 s sau câu trước phải chờ hết 3,5 s | Được báo ngay khi câu trước đã cách ≥ 1,2 s | Không đổi số NYU/TUM/độ trễ (các phép đo đó chỉ xét một vật) |
+| Mất dữ liệu lâu mới báo | 3,0 s (+ chu kỳ kiểm tra 0,5 s) ở mọi chế độ | **1,5 s** ở chế độ Cảnh báo; 3,0 s ở OCR/VQA/tiền | Thêm vào phần an toàn hệ thống |
+| Khung gần đen gây báo vật cản giả | Cặp dữ liệu vẫn VALID | Độ sáng < 10 → DEGRADED, nói "Quá tối, camera không nhìn rõ…" | Thêm vào phần an toàn hệ thống |
+| Bỏ lớp `cell phone, laptop, tv` khỏi cảnh báo | – | **Không đổi** (đo rồi, không có tác dụng) | Không |
+
+### Kết quả 1. Vật thứ hai không còn bị im lặng
+
+Lỗi nằm ở `AlertAggregator`: chỉ cho vượt khoảng nghỉ 3,5 s khi cảnh báo trước *không phải* HIGH, mà app chỉ
+phát tiếng cho HIGH nên điều kiện này không bao giờ đúng. Ví dụ: "người phía trước" vừa đọc xong, một cái ghế
+hiện ra cách 1 m thì phải chờ tới 3,5 s (đi bộ 1,2 m/s là hơn 4 m).
+
+Cách sửa: vật HIGH **loại khác** (chưa báo trong 3,5 s) được báo khi câu trước đã cách ≥ 1,2 s
+(`fusion_rules.yaml → alert_aggregator.new_object_min_gap_sec`; chuông 0,16 s + câu ~0,77 s nên không chồng
+câu). So theo tên loại vật, không theo số track, vì ByteTrack hay đổi số của cùng một vật (so theo track sẽ đọc
+lặp "ghế phía trước"). Hai ghế liên tiếp vẫn chờ khoảng nghỉ: đây là giới hạn còn lại.
+
+Kiểm chứng: 3 test mới trong `tests/test_fusion.py` (2 test thất bại trước khi sửa, 1 test chặn đọc lặp).
+
+### Kết quả 2. Báo mất dữ liệu sau 1,5 s thay vì 3 s (ngưỡng theo chế độ)
+
+Chọn ngưỡng từ số đo khoảng hở giữa hai cặp detection–độ sâu VALID khi hệ thống khỏe:
+
+| Lượt đo | Số cặp | Khoảng hở lớn nhất | Nguồn |
+|---|---|---|---|
+| iPhone thật, chế độ Cảnh báo, 6 phút | 6.467 | **0,55 s** | `../2026-12-02/do_tre_dau_cuoi_iphone_su_kien.jsonl` |
+| App thật trên video, OCR + tiền | 828 | 0,34 s | `khoang_ho_app_that.json` |
+| App thật trên video, **lần VQA đầu tiên** | – | **0,83 / 1,93 / 3,57 s** (3 lượt) | lượt 3,57 s: `khoang_ho_app_that.json`; hai lượt trước chỉ ghi trong nhật ký phiên làm việc |
+
+Vì vậy:
+- **Chế độ Cảnh báo** (người dùng đang đi, không có mô hình nặng chạy cùng): `runtime.warning_data_timeout_sec: 1.5`,
+  dư gần 3 lần so với 0,55 s.
+- **OCR/VQA/tiền**: giữ 3,0 s. Lần VQA đầu nạp mô hình MLX làm khâu cảnh báo treo 0,8–3,6 s. Nếu dùng 1,5 s ở
+  đây thì app báo nhầm và cắt câu trả lời.
+- Ngưỡng mất camera không bao giờ dài hơn ngưỡng trên. Nếu không, camera đứng hình sẽ bị báo nhầm là "độ sâu
+  gián đoạn" trước rồi mới đổi câu.
+
+Kiểm chứng: 4 test mới trong `tests/test_acceptance_fixes.py`. App thật (OCR → VQA → VQA → tiền): không báo
+nhầm khi khoảng hở dưới 3 s.
+
+**Phát hiện mới, ghi vào hạn chế:** ở lượt 3,57 s, bộ giám sát đã nói "Dữ liệu độ sâu bị gián đoạn…" lúc
+33,2 s và "đã hoạt động trở lại" lúc 37,2 s, rồi câu trả lời VQA được đọc trọn lúc 39,5 s. Báo như vậy là
+**đúng** (khâu cảnh báo thật sự mù 3,5 s), nhưng gốc của nó là việc nạp mô hình VQA chiếm GPU. Hướng sửa: nạp
+sẵn MLX trong nền lúc khởi động (như mô hình tiền), đánh đổi khoảng 1–2 GB RAM. Chưa làm.
+
+### Kết quả 3. Cổng độ sáng: khung gần đen không còn gây báo vật cản giả
+
+![Khung tối](results/real_data/2026-12-10/hinh/08_khung_toi.png)
+
+`hinh/08_khung_toi.png`, số liệu: `khung_toi_nyu.json`. 120 ảnh test NYU (119 ảnh không có vật gần theo Kinect),
+làm tối theo hệ số k kèm nhiễu cảm biến giả lập, chạy Depth Anything V2 Metric (cấu hình app) và luật "vật cản
+chung":
+
+| Độ sáng trung bình (0–255) | 115,4 (gốc) | 57,3 | 22,7 | 13,5 | 8,9 | 5,5 | **3,3** |
+|---|---|---|---|---|---|---|---|
+| Ảnh báo vật cản giả /119 | 2 | 1 | 1 | 1 | 2 | 0 | **12** |
+| Độ sâu hành lang so với ảnh gốc (trung vị) | 1,00 | 0,97 | 0,96 | 0,95 | 0,94 | 0,91 | 0,80 |
+
+- Mô hình độ sâu **bền với ảnh tối hơn dự đoán**: báo giả chỉ tăng vọt khi ảnh gần đen hẳn (che ống kính, phòng
+  tối mịt).
+- Chọn `runtime.dark_frame_luma: 10`: cao gấp 3 lần mức bắt đầu hỏng (3,3), thấp gấp 5 lần độ sáng thấp nhất
+  của iPhone trong nhà (54, đo từ lượt 2026-12-02).
+- Khung tối hơn ngưỡng: cặp dữ liệu bị hạ thành DEGRADED (không cảnh báo theo nó, HUD hiện "CHUA XAC DINH"),
+  và sau 1,5 s app nói "Quá tối, camera không nhìn rõ. Cảnh báo vật cản đang tạm ngừng, hãy dừng lại và dùng
+  gậy dò đường."
+
+Kiểm chứng: 4 test mới. App thật trên video chuyển sang gần đen (`khung_toi_app_that.json`): không có câu cảnh
+báo vật cản giả; nói "Quá tối…" và nhắc lại sau 10 s.
+
+**Giới hạn của phép đo:** làm tối bằng nhân hệ số cộng nhiễu chỉ là giả lập. Camera thật trong tối còn tự tăng
+gain, nhòe do phơi sáng lâu và nhiễu màu, nên cần thử thêm trong phòng tối thật. YOLO trong ảnh tối chưa đo riêng.
+
+### Kết quả 4. Bỏ lớp `cell phone, laptop, tv`: không có tác dụng, giữ nguyên
+
+`lop_canh_bao_nyu.json`, 654 ảnh test NYU, cấu hình app (v8s, metric s = 0,60, 256 px), bootstrap 1000 lần:
+
+| alert_classes | Recall mọi vật cản | Precision HIGH | Số cảnh báo HIGH |
+|---|---|---|---|
+| Giữ nguyên | 0,397 [0,345; 0,447] (238/599) | 0,791 [0,738; 0,838] | 277 |
+| Bỏ 3 lớp | 0,396 [0,344; 0,446] (237/599) | 0,792 [0,739; 0,839] | 274 |
+
+**Gợi ý viết / trả lời hội đồng:** "Các lớp điện thoại, máy tính, ti vi gần như không ảnh hưởng tới cảnh báo
+trên NYU (3/277 cảnh báo). Chúng được giữ vì laptop/màn hình đôi khi là dấu hiệu duy nhất của bàn làm việc, lớp
+không có trong COCO. Ở chế độ đọc chữ/đọc tiền, các lớp này đã được bỏ qua để vật cầm tay không gây bíp."
+
+### Chưa làm
+
+- Nạp sẵn mô hình VQA để bỏ khoảng mù 0,8–3,6 s của lần hỏi đầu (xem Kết quả 2).
+- Thử cổng độ sáng trong phòng tối thật với iPhone.
+- Hai vật **cùng loại** liên tiếp (hai ghế) vẫn chờ khoảng nghỉ 3,5 s.
+
+---
+
 ## Lượt 2026-12-09: nhận mệnh giá tiền (phím M), YOLO11s trên tập test
 
 - **Máy:** MacBook Pro M1 16 GB, env `ai-macbook`, MPS. **Mã:** commit bc73c0b (app không đổi).

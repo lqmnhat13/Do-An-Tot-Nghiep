@@ -1,0 +1,41 @@
+{
+ "mo_ta": "Recall đầu-cuối mọi vật cản và precision HIGH trên 654 ảnh test NYU (v8s, metric s=0.60, 256 px), giữ nguyên alert_classes so với bỏ cell phone/laptop/tv. Lệnh: eval_warning_nyu_labeled.py --variants 's_metric_0.60_256 (app hiện tại)' --n-boot 1000, alert_classes thay qua load_configs.",
+ "bien_the": {
+  "giữ nguyên": {
+   "recall_moi_vat_can": {
+    "estimate": 0.3973288814691152,
+    "lo": 0.3453938890396093,
+    "hi": 0.4472297177347772,
+    "valid_resamples": 1000
+   },
+   "so_vat_gan": 599,
+   "duoc_canh_bao": 238,
+   "precision_high": {
+    "estimate": 0.7906137184115524,
+    "lo": 0.7377033597207505,
+    "hi": 0.8382439786938397,
+    "valid_resamples": 1000,
+    "n_alerts": 277
+   },
+   "so_canh_bao_high": 277
+  },
+  "bỏ cell phone, laptop, tv": {
+   "recall_moi_vat_can": {
+    "estimate": 0.39565943238731216,
+    "lo": 0.3437486506908463,
+    "hi": 0.44580844933393204,
+    "valid_resamples": 1000
+   },
+   "so_vat_gan": 599,
+   "duoc_canh_bao": 237,
+   "precision_high": {
+    "estimate": 0.791970802919708,
+    "lo": 0.7392743618065784,
+    "hi": 0.8394306569343065,
+    "valid_resamples": 1000,
+    "n_alerts": 274
+   },
+   "so_canh_bao_high": 274
+  }
+ }
+}
