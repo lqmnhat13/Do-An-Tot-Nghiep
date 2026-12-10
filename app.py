@@ -9,6 +9,7 @@ import os
 import shutil
 import sys
 import threading
+import time
 import yaml
 
 from src.camera.camera_manager import CameraManager
@@ -265,6 +266,14 @@ def main():
         enable_gui=(not args.no_gui),
         duration_sec=args.duration
     )
+
+    # Nạp sẵn VQA (MLX ~5,4 s, ~3,1 GB) trước khi báo "sẵn sàng": để tới lần bấm Q đầu thì việc nạp
+    # chiếm GPU và khâu cảnh báo vật cản mù 0,8-3,6 s (đo app thật). Gọi tuần tự ở đây, sau khi
+    # mọi model khác đã nạp: import mlx_vlm song song với nạp Depth Anything làm nạp độ sâu hỏng.
+    if vqa_cfg.get("preload", True):
+        t_load = time.monotonic()
+        ok = vqa_service.warm_up()
+        print(f"[App] Nạp sẵn VQA {'xong' if ok else 'không thành công'} sau {time.monotonic() - t_load:.1f} s.")
 
     runner.run()
 

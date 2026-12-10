@@ -158,7 +158,7 @@ python app.py --source dummy --no-gui --duration 5   # kiểm tra khởi động
 
 Các tham số `--source`, `--weights`, `--device` ghi đè giá trị trong YAML. Ảnh `dummy` là ảnh giả lập, **không** chứng minh hệ thống chạy đúng với camera thật. Toàn bộ tham số dòng lệnh của mọi script có trong [CLI.md](CLI.md).
 
-Khi khởi động, camera mở song song với việc nạp mô hình. Clip cảnh báo được dựng nền (lần chạy đầu tiên mất khoảng 35 s, các lần sau dùng lại cache). Mô hình VQA, PhoWhisper và nhận diện tiền được nạp khi cần: VQA và PhoWhisper nạp ở lần bấm phím đầu tiên, còn mô hình tiền tự chạy thử ở chế độ nền 8 giây sau khi mở ứng dụng.
+Khi khởi động, camera mở song song với việc nạp mô hình. Clip cảnh báo được dựng nền (lần chạy đầu tiên mất khoảng 35 s, các lần sau dùng lại cache). Mô hình VQA (MLX) được nạp sẵn và chạy thử trước khi app báo "sẵn sàng" (thêm khoảng 3–5 s khởi động, khoảng 3,1 GB bộ nhớ): nếu để tới lần bấm Q đầu, việc nạp chiếm GPU làm khâu cảnh báo vật cản bị mù 0,8–3,6 s. Đặt `vqa.preload: false` để quay lại nạp khi cần. PhoWhisper nạp ở lần bấm Q đầu tiên, còn mô hình tiền tự chạy thử ở chế độ nền 8 giây sau khi mở ứng dụng.
 
 ## 6. Hướng dẫn sử dụng
 
