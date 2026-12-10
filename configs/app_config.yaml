@@ -26,16 +26,7 @@ camera:
 runtime:
   detection_interval_ms: 66 # ~15 FPS
   depth_interval_ms: 125 # ~8 FPS
-  # Mất dữ liệu (camera/độ sâu/nhận diện) quá chừng này giây thì nói "cảnh báo tạm ngừng".
-  # OCR/VQA/tiền: 3 s, vì lần VQA đầu nạp MLX làm pipeline hở ~1,9 s (đo app thật 2026-12-10).
   watchdog_timeout_sec: 3.0
-  # Riêng chế độ Cảnh báo (người dùng đang đi): báo sớm hơn. Khoảng hở VALID lớn nhất khi khỏe
-  # đo được 0,55 s (iPhone, 6 phút) và 0,25 s (video, 75 s), nên 1,5 s còn dư gần 3 lần.
-  warning_data_timeout_sec: 1.5
-  # Khung có độ sáng trung bình (0-255) dưới mức này bị coi là không tin cậy (DEGRADED) và app nói
-  # "Quá tối...". Thử trên 119 ảnh NYU làm tối dần: báo vật cản giả 2 (gốc) ... 2 (độ sáng ~9)
-  # rồi 12 (~3). iPhone trong nhà thấp nhất ~54. 0 = tắt.
-  dark_frame_luma: 10
   enable_preview: true
   preview_width: 800
   preview_height: 600

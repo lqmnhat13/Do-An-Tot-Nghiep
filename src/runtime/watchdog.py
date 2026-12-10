@@ -18,16 +18,15 @@ class Watchdog:
         """Cập nhật nhịp tim (heartbeat) cho một thành phần."""
         self._heartbeats[component_name] = time.monotonic()
 
-    def check_health(self, timeout_sec: Optional[float] = None) -> Dict[str, bool]:
+    def check_health(self) -> Dict[str, bool]:
         """
         Kiểm tra sức khỏe các thành phần.
-        Trả về dictionary {component_name: is_healthy}. timeout_sec thay timeout mặc định cho lần này.
+        Trả về dictionary {component_name: is_healthy}.
         """
         now = time.monotonic()
-        limit = self.timeout_sec if timeout_sec is None else timeout_sec
         health = {}
         for name, last_beat in self._heartbeats.items():
-            is_ok = (now - last_beat) <= limit
+            is_ok = (now - last_beat) <= self.timeout_sec
             health[name] = is_ok
             if not is_ok and self.on_stall_callback:
                 self.on_stall_callback(name)

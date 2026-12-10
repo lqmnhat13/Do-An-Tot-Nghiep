@@ -169,9 +169,6 @@ Xuất `docs/architecture-flow.png` (300 dpi, dùng trong README) và `docs/arch
 | `python evaluation/benchmarks/eval_warning_nyu_labeled.py --mat ... --splits ... [--variants all]` | Recall cảnh báo HIGH đầu-cuối trên NYU có nhãn vật + bảng ablation (detector × độ sâu × độ phân giải × hệ số). Cần `h5py` (`setup_data.sh` cài vào `WORKDIR/pyfix`) |
 | `python evaluation/benchmarks/eval_guardrail_cases.py --cases guardrail_heldout_2026-12_C.json` | Guardrail trên bộ câu giữ riêng (bộ C khoá, không chỉnh luật theo bộ này) |
 | `python scripts/kiem_thu_canh_bao_theo_che_do.py --out evaluation/results/real_data/<ngày>/kiem_thu_ocr_bip_app_that.json` | App thật trên video tổng hợp "người lại gần": bấm Space, ghi giọng đọc/tiếng bíp/chế độ theo thời gian, kiểm tra bíp không ngắt lời và tự về Cảnh báo |
-| `python scripts/do_khoang_ho_du_lieu.py --out .../khoang_ho_app_that.json` | App thật trên video: bấm OCR, VQA (2 lần), tiền; đo khoảng hở giữa hai cặp detection–độ sâu VALID và các lần bộ giám sát báo sự cố. Dùng để chọn `warning_data_timeout_sec` / `watchdog_timeout_sec` |
-| `python scripts/do_khoang_ho_du_lieu.py --khung-toi --thoi-luong 28 --out .../khung_toi_app_that.json` | App thật trên video chuyển sang gần đen: phải nói "Quá tối…", không báo vật cản giả |
-| `python evaluation/benchmarks/thu_khung_toi_nyu.py --mat ... --splits ... --out .../khung_toi_nyu.json` | Làm tối ảnh NYU theo nhiều mức (kèm nhiễu), đếm báo "vật cản gần" giả của luật vật cản chung. Dùng để chọn `runtime.dark_frame_luma` |
 | `python evaluation/benchmarks/ve_bieu_do_ket_qua.py evaluation/results/real_data/<ngày>` | Vẽ biểu đồ PNG cho báo cáo vào `<ngày>/hinh/` từ các file kết quả có trong thư mục |
 | `python evaluation/benchmarks/cham_doc_lap.py tao-phieu --vizwiz ... --out phieu.csv` rồi `kappa --nguoi-1 ... --nguoi-2 phieu.csv --out ...` | Phiếu chấm mù cho người chấm thứ hai và Cohen's kappa |
 

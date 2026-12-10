@@ -49,15 +49,6 @@ class VQAService:
     def load_error(self) -> Optional[str]:
         return getattr(self.backend, "load_error", None)
 
-    def warm_up(self) -> bool:
-        """Nạp sẵn backend nếu nó hỗ trợ (MLX). True nếu model sẵn sàng; không bao giờ ném lỗi.
-
-        Gọi ở luồng chính sau khi các model khác đã nạp: mlx_vlm import transformers, import song
-        song với luồng đang nạp Depth Anything làm nạp hỏng ("cannot import name
-        'AutoImageProcessor'", đo 2026-12-10)."""
-        warm = getattr(self.backend, "warm_up", None)
-        return bool(warm()) if callable(warm) else False
-
     def answer(
         self,
         request: VQARequest,

@@ -223,30 +223,6 @@ class MLXVLMBackend(VQABackend):
             )
             raise RuntimeError(self._load_error) from exc
 
-    def warm_up(self) -> bool:
-        """Nạp model và sinh thử 1 token trên ảnh nhỏ (biên dịch kernel Metal), không ném lỗi.
-
-        Gọi lúc khởi động app: nạp MLX (~5,4 s, ~3,1 GB) chiếm GPU, nếu để tới lần bấm Q đầu thì
-        khâu cảnh báo vật cản bị mù 0,8-3,6 s (đo app thật). True nếu model sẵn sàng."""
-        with self._lock:
-            try:
-                self._load_models()
-            except RuntimeError as exc:
-                print(f"[MLXVLMBackend] Không nạp sẵn được: {exc}")
-                return False
-            try:
-                prompt = self._apply_chat_template(
-                    self._processor, self._config,
-                    [{"role": "user", "content": "Ảnh có gì?"}], num_images=1,
-                    enable_thinking=False)
-                self._generate(self._model, self._processor, prompt,
-                               image=[Image.new("RGB", (64, 64), (128, 128, 128))],
-                               max_tokens=1, temperature=0.0, verbose=False)
-            except Exception as exc:  # noqa: BLE001 - chạy thử hỏng thì lần hỏi thật tự thử lại
-                print(f"[MLXVLMBackend] Chạy thử lỗi (model vẫn đã nạp): {exc}")
-                return False
-            return True
-
     def answer(self, image: np.ndarray, question: str) -> str:
         with self._lock:
             # Hard caps still apply when users increase YAML values.

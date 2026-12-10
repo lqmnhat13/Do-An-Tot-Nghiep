@@ -58,10 +58,6 @@ generic_obstacle:
 alert_aggregator:
   # Khoảng nghỉ tối thiểu giữa hai cảnh báo bất kỳ (chống dồn dập, tạo khoảng thở cho người dùng)
   global_alert_interval_sec: 3.5
-  # Ngoại lệ của khoảng nghỉ: vật HIGH loại khác (chưa báo trong 3.5 s) được báo ngay khi câu
-  # trước đã cách >= giá trị này (chuông 0.16 s + câu ~0.77 s). Không có ngoại lệ này, ghế xuất
-  # hiện ở 1 m ngay sau "người phía trước" bị im tới 3.5 s. 0 = tắt.
-  new_object_min_gap_sec: 1.2
   alert_lifetime_sec: 3.0
   # Dừng câu cảnh báo đang đọc khi dữ liệu VALID liên tục trong khoảng này không còn thấy vật
   # HIGH cùng tên (người dùng đã đi qua vật). Dữ liệu cũ/suy giảm không bao giờ dừng câu.

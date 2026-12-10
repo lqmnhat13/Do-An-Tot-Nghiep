@@ -9,7 +9,6 @@ import os
 import shutil
 import sys
 import threading
-import time
 import yaml
 
 from src.camera.camera_manager import CameraManager
@@ -165,8 +164,7 @@ def main():
         max_detection_age_ms=max_detection_age_ms,
         max_depth_age_ms=max_depth_age_ms,
         max_alert_age_ms=max_alert_age_ms,
-        revoke_grace_sec=float(agg_cfg.get("revoke_grace_sec", 0.4)),
-        new_object_min_gap_sec=float(agg_cfg.get("new_object_min_gap_sec", 0.0))
+        revoke_grace_sec=float(agg_cfg.get("revoke_grace_sec", 0.4))
     )
 
     # 5. Audio Coordinator
@@ -234,8 +232,6 @@ def main():
         ocr_service=ocr_service,
         vqa_service=vqa_service,
         watchdog_timeout_sec=float(app_cfg.get("runtime", {}).get("watchdog_timeout_sec", 3.0)),
-        warning_data_timeout_sec=float(app_cfg.get("runtime", {}).get("warning_data_timeout_sec", 0.0)) or None,
-        dark_frame_luma=float(app_cfg.get("runtime", {}).get("dark_frame_luma", 0.0)),
         voice_recorder=voice_recorder,
         transcriber=transcriber,
         currency_service=currency_service,
@@ -266,14 +262,6 @@ def main():
         enable_gui=(not args.no_gui),
         duration_sec=args.duration
     )
-
-    # Nạp sẵn VQA (MLX ~5,4 s, ~3,1 GB) trước khi báo "sẵn sàng": để tới lần bấm Q đầu thì việc nạp
-    # chiếm GPU và khâu cảnh báo vật cản mù 0,8-3,6 s (đo app thật). Gọi tuần tự ở đây, sau khi
-    # mọi model khác đã nạp: import mlx_vlm song song với nạp Depth Anything làm nạp độ sâu hỏng.
-    if vqa_cfg.get("preload", True):
-        t_load = time.monotonic()
-        ok = vqa_service.warm_up()
-        print(f"[App] Nạp sẵn VQA {'xong' if ok else 'không thành công'} sau {time.monotonic() - t_load:.1f} s.")
 
     runner.run()
 

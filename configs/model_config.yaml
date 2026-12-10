@@ -97,11 +97,6 @@ currency:
 vqa:
   backend: "mlx_vlm" # legacy_caption | disabled | mlx_vlm
   use_vlm: true
-  # Nạp sẵn model MLX lúc khởi động (sau các model khác), báo "sẵn sàng" khi đã nạp xong.
-  # Để nạp ở lần bấm Q đầu thì khâu cảnh báo vật cản mù 0,8-3,6 s (đo app thật 2026-12-10).
-  # Đổi lại: khởi động chậm thêm ~5 s và ~3,1 GB bộ nhớ chiếm ngay từ đầu (trước đây chiếm từ
-  # lần hỏi đầu và không bao giờ giải phóng).
-  preload: true
   caption_model_name: "Salesforce/blip-image-captioning-base"
   translation_model_name: "Helsinki-NLP/opus-mt-en-vi"
   device: "mps" # mps | cpu

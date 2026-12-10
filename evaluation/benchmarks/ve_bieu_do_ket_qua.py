@@ -11,7 +11,6 @@
   05_do_tre_dau_cuoi.png     do_tre_dau_cuoi_iphone.json   chặng độ trễ (trung vị) + 30 lượt đầu-cuối
   06_nang_luong.png          nang_luong_{app,nen}.json     công suất cả máy theo thời gian: app vs nền
   07_nhan_tien.png           currency_tong_hop.json        tỉ lệ đọc đúng theo mệnh giá, KTC Wilson
-  08_khung_toi.png           khung_toi_nyu.json            báo vật cản giả theo độ sáng ảnh (NYU làm tối)
 Màu: bảng tham chiếu của skill dataviz (xanh #257de0, cam #f47230, đã kiểm tra mù màu); số luôn được
 ghi trên hình vì cam có tương phản < 3:1 với nền trắng.
 """
@@ -291,34 +290,6 @@ def fig_currency(d, out):
     return True
 
 
-def fig_dark(d, out):
-    """Số ảnh báo "vật cản gần" giả theo độ sáng trung bình khi làm tối ảnh NYU (một chuỗi, không chú giải)."""
-    rows = d.get("ket_qua")
-    if not rows:
-        return False
-    rows = sorted(rows, key=lambda r: r["do_sang_tb"])
-    n = rows[0]["anh_gt_khong_gan"]
-    fig, ax = plt.subplots(figsize=(8, 3.6))
-    xs = range(len(rows))
-    vals = [r["bao_gia"] for r in rows]
-    ax.bar(xs, vals, width=0.6, color=BLUE)
-    for i, v in zip(xs, vals):
-        ax.text(i, v + 0.2, str(v), ha="center", va="bottom", fontsize=9, color=INK)
-    ax.set_xticks(list(xs), [vn(r["do_sang_tb"], 1) for r in rows])
-    ax.set_xlabel("Độ sáng trung bình của ảnh (0–255); 115,4 là ảnh gốc")
-    ax.set_ylabel(f"Ảnh báo vật cản giả (/{n})")
-    gate = sum(1 for r in rows if r["do_sang_tb"] < 10) - 0.5
-    ax.axvline(gate, color=INK2, linestyle="--", linewidth=1)
-    ax.text(gate + 0.08, max(vals) * 0.95, "ngưỡng cổng độ sáng = 10\n(tối hơn: DEGRADED, nói \"Quá tối\")",
-            va="top", fontsize=8.5, color=INK2)
-    ax.set_title(f"Ảnh tối (làm tối giả lập {n} ảnh NYU, thêm nhiễu): báo giả chỉ tăng khi gần đen",
-                 loc="left", fontsize=9.5)
-    ax.grid(axis="x", visible=False)
-    fig.savefig(out)
-    plt.close(fig)
-    return True
-
-
 def main():
     d = sys.argv[1]
     out = os.path.join(d, "hinh")
@@ -353,9 +324,6 @@ def main():
     pm = os.path.join(d, "currency_tong_hop.json")
     if os.path.exists(pm) and fig_currency(load(pm), os.path.join(out, "07_nhan_tien.png")):
         made.append("07_nhan_tien.png")
-    pk = os.path.join(d, "khung_toi_nyu.json")
-    if os.path.exists(pk) and fig_dark(load(pk), os.path.join(out, "08_khung_toi.png")):
-        made.append("08_khung_toi.png")
     print("Đã vẽ:", ", ".join(made) or "(không có file kết quả phù hợp)")
 
 

@@ -115,8 +115,7 @@ def main():
         global_alert_interval_sec=float(agg_cfg.get("global_alert_interval_sec", 3.5)),
         max_detection_age_ms=max_detection_age_ms,
         max_depth_age_ms=max_depth_age_ms,
-        max_alert_age_ms=max_alert_age_ms,
-        new_object_min_gap_sec=float(agg_cfg.get("new_object_min_gap_sec", 0.0))
+        max_alert_age_ms=max_alert_age_ms
     )
     tts_engine = TTSEngine()
     audio_coordinator = AudioCoordinator(tts_engine=tts_engine)
