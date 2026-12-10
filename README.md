@@ -158,7 +158,7 @@ python app.py --source dummy --no-gui --duration 5   # kiểm tra khởi động
 
 Các tham số `--source`, `--weights`, `--device` ghi đè giá trị trong YAML. Ảnh `dummy` là ảnh giả lập, **không** chứng minh hệ thống chạy đúng với camera thật. Toàn bộ tham số dòng lệnh của mọi script có trong [CLI.md](CLI.md).
 
-Khi khởi động, camera mở song song với việc nạp mô hình. Clip cảnh báo được dựng nền (lần chạy đầu tiên mất khoảng 35 s, các lần sau dùng lại cache). Mô hình VQA, PhoWhisper và nhận diện tiền được nạp khi cần: VQA và PhoWhisper nạp ở lần bấm phím đầu tiên, còn mô hình tiền tự chạy thử ở chế độ nền 8 giây sau khi mở ứng dụng.
+Khi khởi động, camera mở song song với việc nạp mô hình. Clip cảnh báo được dựng nền (lần chạy đầu tiên mất khoảng 35 s, các lần sau dùng lại cache). Các mô hình dùng theo yêu cầu (VQA, PhoWhisper, nhận diện tiền) được nạp và chạy thử tuần tự trước khi app báo "sẵn sàng" (`runtime.preload_on_demand_models: true`), để lần bấm Q/M đầu không phải chờ nạp: PhoWhisper lần đầu 5,1 s → 1,4 s, tiền 2,0 s → 0,04 s, VQA lần đầu nhanh hơn khoảng 1,5 s và việc nạp không còn làm khâu cảnh báo vật cản bị mù khi đang dùng. Đổi lại, khởi động lâu hơn khoảng 5–9 s và giữ sẵn khoảng 4 GB bộ nhớ. Đặt `false` để quay lại nạp ở lần bấm đầu (mô hình tiền khi đó chạy thử ở nền 8 giây sau khi mở ứng dụng). Apple Vision (OCR) luôn được khởi động sẵn.
 
 ## 6. Hướng dẫn sử dụng
 

@@ -59,6 +59,25 @@ class PhoWhisperTranscriber:
         self._model = model
         print("[PhoWhisper] Nạp model thành công.")
 
+    def warm_up(self) -> bool:
+        """Nạp model và sinh thử 1 token trên 1 s im lặng (biên dịch kernel MPS); không ném lỗi.
+
+        Gọi lúc khởi động app: nạp ở lần bấm Q đầu làm câu hỏi chậm thêm ~3,9 s (đo 2026-12-10).
+        True nếu model sẵn sàng."""
+        with self._lock:
+            try:
+                self._ensure_loaded()
+                features = self._processor(
+                    np.zeros(16000, dtype=np.float32), sampling_rate=16000, return_tensors="pt"
+                ).input_features.to(self.device)
+                with torch.no_grad():
+                    self._model.generate(features, language="vi", task="transcribe",
+                                         max_new_tokens=1)
+                return True
+            except Exception as exc:  # noqa: BLE001 - lần hỏi thật sẽ báo lỗi như cũ
+                print(f"[PhoWhisper] Nạp sẵn không thành công: {exc}")
+                return False
+
     def transcribe(self, audio: np.ndarray, sample_rate: int = 16000) -> str:
         """Chuyển âm thanh mono float32 thành văn bản tiếng Việt (NFC, đã strip)."""
         audio = np.asarray(audio, dtype=np.float32).reshape(-1)

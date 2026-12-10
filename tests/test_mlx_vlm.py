@@ -95,6 +95,37 @@ class TestMLXVLM(unittest.TestCase):
         self.assertEqual(self.generate.call_args.kwargs["image"][0].size, (224, 112))
         self.assertEqual(self.generate.call_args.kwargs["max_tokens"], 32)
 
+    def test_warm_up_loads_and_runs_once_so_first_question_does_not_load(self):
+        """Nạp sẵn lúc khởi động: lần nạp MLX (~5,4 s chiếm GPU) làm khâu cảnh báo mù 0,8-3,6 s
+        nếu để tới lần bấm Q đầu tiên."""
+        service = self.service()
+        self.assertTrue(service.warm_up())
+        self.load.assert_called_once()
+        self.generate.assert_called_once()
+        self.assertEqual(self.generate.call_args.kwargs["max_tokens"], 1)
+        service.answer(self.request())
+        self.load.assert_called_once()
+        self.assertEqual(self.generate.call_count, 2)
+
+    def test_warm_up_with_missing_model_never_raises(self):
+        (self.path / "model.safetensors").unlink()
+        service = self.service()
+        self.assertFalse(service.warm_up())
+        self.assertIn("safetensors", service.load_error)
+        self.load.assert_not_called()
+
+    def test_warm_up_inference_failure_keeps_loaded_model(self):
+        self.generate.side_effect = RuntimeError("metal")
+        service = self.service()
+        self.assertFalse(service.warm_up())
+        self.load.assert_called_once()
+        self.generate.side_effect = None
+        self.assertEqual(service.answer(self.request()).answer, "Một chiếc ghế.")
+        self.load.assert_called_once()
+
+    def test_warm_up_without_backend_is_a_no_op(self):
+        self.assertFalse(VQAService(backend_name="disabled").warm_up())
+
     def test_guardrail_prevents_even_loading(self):
         result = self.service().answer(self.request("Tôi có đi tiếp an toàn không?"))
         self.assertIn("không thể xác nhận", result.answer)

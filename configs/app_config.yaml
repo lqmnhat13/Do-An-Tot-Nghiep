@@ -27,6 +27,11 @@ runtime:
   detection_interval_ms: 66 # ~15 FPS
   depth_interval_ms: 125 # ~8 FPS
   watchdog_timeout_sec: 3.0
+  # Nạp sẵn VQA (MLX), PhoWhisper và mô hình tiền trước khi báo "sẵn sàng", để bấm Q/M không phải
+  # chờ nạp (lần bấm Q đầu chậm thêm ~8 s, M ~2 s; nạp VQA lúc đang đi làm cảnh báo mù tới 3,6 s).
+  # Đổi lại: khởi động lâu hơn ~5-9 s và giữ sẵn ~4 GB bộ nhớ (VQA ~3,1 GB, PhoWhisper ~1 GB).
+  # false = nạp ở lần bấm đầu như trước.
+  preload_on_demand_models: true
   enable_preview: true
   preview_width: 800
   preview_height: 600

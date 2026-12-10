@@ -9,6 +9,7 @@ import os
 import shutil
 import sys
 import threading
+import time
 import yaml
 
 from src.camera.camera_manager import CameraManager
@@ -33,6 +34,7 @@ from src.runtime.system_coordinator import (
     AUTO_RETURN_TEXT, BUSY_TEXT, LISTEN_INTERRUPTED_TEXT, MODE_ANNOUNCEMENTS, MODE_ANNOUNCEMENTS_EARCON,
     MODE_ANNOUNCEMENTS_HIGH_ON, STOPPING_TEXT, SystemCoordinator)
 from src.speech.factory import build_speech_components
+from src.runtime.preload import preload_on_demand_models
 from src.ui.hud_renderer import HUDRenderer
 from src.ui.app_runner import AppRunner
 
@@ -212,8 +214,10 @@ def main():
         iou_threshold=float(currency_cfg.get("iou_threshold", 0.45)),
         input_size=int(currency_cfg.get("input_size", 640))),
         min_agree=int(currency_cfg.get("min_agree_frames", 2)))
-    # Chạy thử muộn để không tranh GPU với detection/depth lúc vừa khởi động.
-    currency_service.warm_up(delay_sec=float(currency_cfg.get("warm_up_delay_sec", 8.0)))
+    preload_models = bool(app_cfg.get("runtime", {}).get("preload_on_demand_models", True))
+    if not preload_models:
+        # Không nạp sẵn: chạy thử muộn ở nền để không tranh GPU với detection/depth lúc vừa khởi động.
+        currency_service.warm_up(delay_sec=float(currency_cfg.get("warm_up_delay_sec", 8.0)))
 
     # Hỏi VQA bằng giọng nói: PhoWhisper chỉ nạp ở lần bấm Q đầu tiên (lazy).
     voice_recorder, transcriber = build_speech_components(model_cfg, device)
@@ -262,6 +266,14 @@ def main():
         enable_gui=(not args.no_gui),
         duration_sec=args.duration
     )
+
+    # Nạp sẵn VQA, PhoWhisper, mô hình tiền trước khi báo "sẵn sàng", để phím Q/M không phải chờ
+    # nạp (Q chậm thêm ~8 s, M ~2 s) và việc nạp không chiếm GPU khi người dùng đang đi. Tuần tự ở
+    # luồng chính, sau mọi model khác: nạp ở luồng nền làm nạp Depth Anything hỏng (xem preload.py).
+    if preload_models:
+        t_load = time.monotonic()
+        preload_on_demand_models(vqa_service, transcriber, currency_service)
+        print(f"[App] Nạp sẵn mô hình theo yêu cầu xong sau {time.monotonic() - t_load:.1f} s.")
 
     runner.run()
 

@@ -87,6 +87,30 @@ class TestPhoWhisperTranscriber(_QuietCase):
                 transcriber.transcribe(AUDIO)
         self.assertEqual(processor_cls.from_pretrained.call_count, 1)
 
+    def test_warm_up_loads_and_runs_one_token_then_transcribe_does_not_reload(self):
+        """Nạp sẵn lúc khởi động: lần bấm Q đầu chậm thêm ~3,9 s nếu nạp PhoWhisper lúc đó."""
+        processor_cls, model_cls, _, model = _fake_classes(["xin chào"])
+        p1, p2 = _patch_transformers(processor_cls, model_cls)
+        with p1, p2:
+            transcriber = PhoWhisperTranscriber(device="cpu")
+            self.assertTrue(transcriber.warm_up())
+            self.assertEqual(model.generate.call_args.kwargs.get("max_new_tokens"), 1)
+            transcriber.transcribe(AUDIO)
+        self.assertEqual(model_cls.from_pretrained.call_count, 1)
+        self.assertEqual(model.generate.call_count, 2)
+
+    def test_warm_up_failure_returns_false_and_is_cached(self):
+        processor_cls, model_cls, _, _ = _fake_classes([""])
+        processor_cls.from_pretrained.side_effect = OSError("không có cache")
+        p1, p2 = _patch_transformers(processor_cls, model_cls)
+        with p1, p2:
+            transcriber = PhoWhisperTranscriber(device="cpu")
+            self.assertFalse(transcriber.warm_up())
+            self.assertIsNotNone(transcriber.load_error)
+            with self.assertRaises(RuntimeError):
+                transcriber.transcribe(AUDIO)
+        self.assertEqual(processor_cls.from_pretrained.call_count, 1)
+
     def test_uses_offline_kwargs(self):
         processor_cls, model_cls, _, _ = _fake_classes(["xin chào"])
         p1, p2 = _patch_transformers(processor_cls, model_cls)
