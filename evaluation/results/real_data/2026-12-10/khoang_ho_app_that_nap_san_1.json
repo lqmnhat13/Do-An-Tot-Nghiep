@@ -1,0 +1,243 @@
+{
+ "mo_ta": "Đo khoảng hở giữa hai cặp VALID khi app thật chạy OCR, VQA (nạp MLX lần đầu) và đọc tiền.",
+ "loi_nap_do_sau": null,
+ "so_cap": 1005,
+ "trung_vi_s": 0.0687967078993097,
+ "p99_s": 0.19183208432514234,
+ "max_s": 0.3101194170303643,
+ "lon_nhat": [
+  [
+   68.97,
+   0.31,
+   "MONEY"
+  ],
+  [
+   33.5,
+   0.298,
+   "VQA"
+  ],
+  [
+   45.49,
+   0.237,
+   "VQA"
+  ],
+  [
+   33.72,
+   0.216,
+   "VQA"
+  ],
+  [
+   35.22,
+   0.212,
+   "VQA"
+  ],
+  [
+   35.6,
+   0.206,
+   "VQA"
+  ],
+  [
+   11.8,
+   0.2,
+   "WARNING"
+  ],
+  [
+   34.82,
+   0.199,
+   "VQA"
+  ]
+ ],
+ "su_co_giam_sat": [],
+ "nhat_ky": [
+  [
+   6.7,
+   "NÓI",
+   "Hệ thống đã sẵn sàng hỗ trợ bạn."
+  ],
+  [
+   7.74,
+   "NÓI",
+   "người phía trước"
+  ],
+  [
+   11.8,
+   "NÓI",
+   "người phía trước"
+  ],
+  [
+   14.72,
+   "NÓI",
+   "Chế độ đọc chữ, cảnh báo bằng tiếng bíp"
+  ],
+  [
+   14.72,
+   "PHÍM",
+   "OCR -> True"
+  ],
+  [
+   17.06,
+   "NÓI",
+   "Đang xử lý đọc chữ..."
+  ],
+  [
+   17.09,
+   "BÍP",
+   "canh_bao_bip.wav"
+  ],
+  [
+   18.33,
+   "NÓI",
+   "Ảnh bị mờ hoặc rung tay, vui lòng giữ yên và chụp lại"
+  ],
+  [
+   21.11,
+   "BÍP",
+   "canh_bao_bip.wav"
+  ],
+  [
+   25.14,
+   "BÍP",
+   "canh_bao_bip.wav"
+  ],
+  [
+   29.16,
+   "BÍP",
+   "canh_bao_bip.wav"
+  ],
+  [
+   30.08,
+   "NÓI",
+   "Đã bật lại cảnh báo"
+  ],
+  [
+   31.72,
+   "NÓI",
+   "Chế độ hỏi đáp, cảnh báo bằng tiếng bíp"
+  ],
+  [
+   31.73,
+   "PHÍM",
+   "VQA -> True"
+  ],
+  [
+   34.07,
+   "NÓI",
+   "Đang quan sát để trả lời..."
+  ],
+  [
+   34.26,
+   "BÍP",
+   "canh_bao_bip.wav"
+  ],
+  [
+   36.65,
+   "NÓI",
+   "Phía trước có một người mặc áo len và quần jeans."
+  ],
+  [
+   38.31,
+   "BÍP",
+   "canh_bao_bip.wav"
+  ],
+  [
+   42.33,
+   "BÍP",
+   "canh_bao_bip.wav"
+  ],
+  [
+   46.37,
+   "BÍP",
+   "canh_bao_bip.wav"
+  ],
+  [
+   47.7,
+   "NÓI",
+   "Đã bật lại cảnh báo"
+  ],
+  [
+   50.38,
+   "NÓI",
+   "người phía trước"
+  ],
+  [
+   54.41,
+   "NÓI",
+   "người phía trước"
+  ],
+  [
+   56.73,
+   "NÓI",
+   "Chế độ hỏi đáp, cảnh báo bằng tiếng bíp"
+  ],
+  [
+   56.73,
+   "PHÍM",
+   "VQA2 -> True"
+  ],
+  [
+   59.09,
+   "NÓI",
+   "Đang quan sát để trả lời..."
+  ],
+  [
+   59.14,
+   "BÍP",
+   "canh_bao_bip.wav"
+  ],
+  [
+   61.17,
+   "NÓI",
+   "Có hai người."
+  ],
+  [
+   63.15,
+   "BÍP",
+   "canh_bao_bip.wav"
+  ],
+  [
+   67.18,
+   "BÍP",
+   "canh_bao_bip.wav"
+  ],
+  [
+   68.72,
+   "NÓI",
+   "Chế độ cảnh báo"
+  ],
+  [
+   69.03,
+   "PHÍM",
+   "TIỀN -> True"
+  ],
+  [
+   69.03,
+   "NÓI",
+   "Chế độ đọc tiền, cảnh báo bằng tiếng bíp"
+  ],
+  [
+   71.45,
+   "NÓI",
+   "Đang nhận diện tiền..."
+  ],
+  [
+   71.49,
+   "BÍP",
+   "canh_bao_bip.wav"
+  ],
+  [
+   72.78,
+   "NÓI",
+   "Chưa nhận ra tờ tiền. Hãy để tờ tiền phẳng, gần camera, đủ sáng rồi bấm M lại."
+  ],
+  [
+   75.52,
+   "BÍP",
+   "canh_bao_bip.wav"
+  ],
+  [
+   79.55,
+   "BÍP",
+   "canh_bao_bip.wav"
+  ]
+ ]
+}

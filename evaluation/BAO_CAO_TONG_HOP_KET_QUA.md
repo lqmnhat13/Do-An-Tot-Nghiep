@@ -17,11 +17,11 @@ Quy ước: KTC 95% = khoảng tin cậy 95%; viết dạng "0,59 [0,52; 0,64]".
 
 ---
 
-## Lượt 2026-12-10: sửa tận gốc ba lỗi của khâu cảnh báo, kèm số đo kiểm chứng
+## Lượt 2026-12-10: sửa tận gốc ba lỗi của khâu cảnh báo, nạp sẵn VQA, kèm số đo kiểm chứng
 
 - **Máy:** MacBook Pro M1 16 GB, env `ai-macbook`, MPS. **Mã:** sửa trên commit 0b43d15 (commit chứa mục này).
 - **Thư mục số liệu:** `evaluation/results/real_data/2026-12-10/` (mục lục trong `README.md` của thư mục).
-- **Kiểm thử:** toàn bộ 413 test qua (gồm 11 test mới), lint CI 0 lỗi.
+- **Kiểm thử:** toàn bộ 417 test qua (gồm 15 test mới), lint CI 0 lỗi.
 
 ### Tóm tắt: thay đổi gì, số nào trong khoá luận bị ảnh hưởng
 
@@ -68,8 +68,8 @@ nhầm khi khoảng hở dưới 3 s.
 
 **Phát hiện mới, ghi vào hạn chế:** ở lượt 3,57 s, bộ giám sát đã nói "Dữ liệu độ sâu bị gián đoạn…" lúc
 33,2 s và "đã hoạt động trở lại" lúc 37,2 s, rồi câu trả lời VQA được đọc trọn lúc 39,5 s. Báo như vậy là
-**đúng** (khâu cảnh báo thật sự mù 3,5 s), nhưng gốc của nó là việc nạp mô hình VQA chiếm GPU. Hướng sửa: nạp
-sẵn MLX trong nền lúc khởi động (như mô hình tiền), đánh đổi khoảng 1–2 GB RAM. Chưa làm.
+**đúng** (khâu cảnh báo thật sự mù 3,5 s), nhưng gốc của nó là việc nạp mô hình VQA chiếm GPU. Đã sửa bằng
+cách nạp sẵn VQA lúc khởi động: xem Kết quả 5.
 
 ### Kết quả 3. Cổng độ sáng: khung gần đen không còn gây báo vật cản giả
 
@@ -111,9 +111,43 @@ gain, nhòe do phơi sáng lâu và nhiễu màu, nên cần thử thêm trong p
 trên NYU (3/277 cảnh báo). Chúng được giữ vì laptop/màn hình đôi khi là dấu hiệu duy nhất của bàn làm việc, lớp
 không có trong COCO. Ở chế độ đọc chữ/đọc tiền, các lớp này đã được bỏ qua để vật cầm tay không gây bíp."
 
+### Kết quả 5. Nạp sẵn mô hình VQA: bỏ khoảng mù khi hỏi lần đầu
+
+Đo riêng (`MLXVLMBackend`, Qwen2.5-VL-3B 4-bit): nạp **5,4 s**, bộ nhớ MLX **3,1 GB** (đỉnh 3,6 GB); lần hỏi
+đầu 3,0 s, các lần sau 2,6 s. Vậy khoảng mù đến chủ yếu từ **việc nạp**, không phải từ lần suy luận đầu.
+
+Thay đổi: app nạp sẵn VQA và sinh thử 1 token **trước khi báo "sẵn sàng"** (`model_config.yaml →
+vqa.preload: true`). Việc nạp chạy tuần tự ở luồng chính, sau khi mọi mô hình khác đã nạp xong.
+
+| App thật, OCR → VQA → VQA → tiền | Khoảng hở lớn nhất | Bộ giám sát báo sự cố | Báo "sẵn sàng" sau |
+|---|---|---|---|
+| Nạp khi bấm Q (cũ), 3 lượt | 0,83 / 1,93 / **3,57 s** | 1 lần "độ sâu gián đoạn" (lượt 3,57 s) | 4,1–4,7 s |
+| **Nạp sẵn**, 2 lượt | **0,31 / 0,34 s** | không | 6,3–6,7 s |
+
+Số liệu: `khoang_ho_app_that.json` (cũ), `khoang_ho_app_that_nap_san_{1,2}.json` (mới). Mốc "sẵn sàng" tính từ lúc
+script bắt đầu import app; lúc đo, tệp model đã nằm trong bộ nhớ đệm của macOS. Lần mở máy đầu tiên (ổ đĩa
+lạnh) chưa đo, nên có thể chậm hơn.
+
+**Lỗi tìm ra khi làm (đã sửa trước khi commit):** bản đầu nạp VQA ở luồng nền, song song với nạp YOLO/độ sâu.
+`mlx_vlm` import `transformers` cùng lúc với luồng chính nên mô hình độ sâu nạp hỏng (`cannot import name
+'AutoImageProcessor'`), app chạy không có độ sâu (bộ giám sát báo đúng "độ sâu gián đoạn" liên tục). Hai lượt
+đo đó đã bị xoá. Script `scripts/do_khoang_ho_du_lieu.py` nay ghi `loi_nap_do_sau` và cảnh báo nếu mô hình độ
+sâu không nạp được.
+
+**Đánh đổi:**
+- Khởi động chậm thêm khoảng 2 s (đo được). Bộ nhớ 3,1 GB bị chiếm ngay từ đầu, nhưng trước đây sau lần hỏi
+  đầu cũng chiếm chừng đó và không bao giờ giải phóng.
+- Lệch với quy tắc AGENTS.md "large models must lazy-load": làm theo yêu cầu của người dùng. Fallback vẫn giữ
+  (nạp hỏng thì app vẫn chạy, lần hỏi đầu thử lại hoặc dùng phương án dự phòng). `vqa.preload: false` để quay
+  lại nạp khi cần.
+
+**Gợi ý viết:** "Mô hình hỏi đáp thị giác được nạp sẵn khi khởi động. Nếu nạp ở lần hỏi đầu, việc nạp (5,4 s,
+3,1 GB) chiếm GPU và làm khâu phát hiện–độ sâu ngừng tới 3,6 s. Khi nạp sẵn, khoảng ngắt lớn nhất giữa hai lần
+đánh giá nguy cơ trong lúc hỏi đáp còn 0,34 s, đổi lại thời gian khởi động tăng khoảng 2 s."
+
 ### Chưa làm
 
-- Nạp sẵn mô hình VQA để bỏ khoảng mù 0,8–3,6 s của lần hỏi đầu (xem Kết quả 2).
+- Đo thời gian khởi động khi mở máy lần đầu (ổ đĩa lạnh) với VQA nạp sẵn.
 - Thử cổng độ sáng trong phòng tối thật với iPhone.
 - Hai vật **cùng loại** liên tiếp (hai ghế) vẫn chờ khoảng nghỉ 3,5 s.
 

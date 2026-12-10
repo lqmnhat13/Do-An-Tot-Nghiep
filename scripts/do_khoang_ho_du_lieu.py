@@ -139,6 +139,10 @@ sys.argv = ["app.py", "--source", video, "--no-gui", "--duration", str(DUR)]
 import runpy  # noqa: E402
 runpy.run_path(os.path.join(ROOT, "app.py"), run_name="__main__")
 
+c = holder["c"]
+depth_error = getattr(c.depth_estimator, "load_error", None)
+if depth_error:
+    print(f"\n!!! MÔ HÌNH ĐỘ SÂU KHÔNG NẠP ĐƯỢC, SỐ ĐO KHÔNG DÙNG ĐƯỢC: {depth_error}")
 print("\n===== NHẬT KÝ =====")
 for e in log:
     print(e)
@@ -152,7 +156,7 @@ top = sorted(gaps, key=lambda x: -x[1])[:8]
 print("lớn nhất:", [(t, round(d, 2), m) for t, d, m in top])
 print("sự cố giám sát báo:", problems[:20])
 if args.out:
-    report = {"mo_ta": __doc__.strip().splitlines()[0], "so_cap": len(g),
+    report = {"mo_ta": __doc__.strip().splitlines()[0], "loi_nap_do_sau": depth_error, "so_cap": len(g),
               "trung_vi_s": float(np.median(g)), "p99_s": float(np.percentile(g, 99)), "max_s": float(g.max()),
               "lon_nhat": [(t, round(d, 3), m) for t, d, m in top],
               "su_co_giam_sat": problems, "nhat_ky": log}
