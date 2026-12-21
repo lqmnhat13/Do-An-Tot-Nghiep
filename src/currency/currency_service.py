@@ -1,8 +1,10 @@
 """Nhận diện tiền Việt Nam (phím M) bằng model YOLO11s phát hiện tờ tiền (``banknote_detector``).
 
 Đọc được nhiều tờ cùng lúc: từng mệnh giá kèm tổng số tiền. Đọc sai làm người dùng mất tiền thật,
-nên chỉ trả lời khi ít nhất 2 khung hình cho cùng một kết quả (cùng số tờ, cùng mệnh giá từng tờ)
-và kết quả đó xuất hiện nhiều hơn mọi kết quả khác; còn lại nói "chưa ổn định"/"chưa nhận ra".
+nên chỉ trả lời khi mọi khung hình có thấy tiền cho cùng một kết quả (cùng số tờ, cùng mệnh giá
+từng tờ) và kết quả đó có ở ít nhất 2 khung; khung không thấy tờ nào không được tính. Không chọn
+theo đa số, vì một khung thấy thêm hoặc bớt một tờ có thể do tờ bị che. Còn lại nói
+"chưa ổn định"/"chưa nhận ra".
 Không bao giờ nói tiền thật/giả.
 """
 import time
