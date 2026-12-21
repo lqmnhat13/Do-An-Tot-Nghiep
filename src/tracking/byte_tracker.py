@@ -33,7 +33,9 @@ def compute_iou(boxA: BoundingBox, boxB: BoundingBox) -> float:
 
 class ByteTrackerAdapter:
     """
-    Adapter theo vết đối tượng (Object Tracker) theo cơ chế liên kết dữ liệu IoU hai tầng.
+    Bộ theo vết tự cài, lấy ý tưởng từ ByteTrack nhưng chỉ ghép IoU một tầng (tên lớp giữ từ thiết kế ban đầu).
+    Mỗi hộp mới được ghép với quỹ đạo cùng lớp có IoU lớn nhất (phải lớn hơn iou_threshold);
+    quỹ đạo mất dấu quá max_lost_frames khung thì bị xóa; không dùng bộ lọc Kalman.
     Duy trì định danh track_id liên tục qua các frame để phục vụ FSM đánh giá rủi ro.
     """
 
