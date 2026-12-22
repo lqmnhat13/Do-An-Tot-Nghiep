@@ -62,6 +62,11 @@ class TestVisionWorkerClient(unittest.TestCase):
             self.assertFalse(c.disabled)
             self.assertTrue(result[0][1].startswith("40x30 "))
 
+    def test_default_warmup_outlasts_neural_engine_compile(self):
+        # macOS biên dịch lại mô hình Vision mất 28-31 s khi chưa có cache (đo 22/12/2026); kill giữa
+        # chừng thì kết quả bị bỏ và lần sau lại biên dịch từ đầu.
+        self.assertGreaterEqual(self.make("EchoReader").warmup_timeout_sec, 90.0)
+
     def test_cancel_interrupts_hung_read_quickly(self):
         c = self.make("HangReader", read_timeout_sec=20)
         threading.Timer(0.8, c.cancel).start()

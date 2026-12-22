@@ -5,6 +5,10 @@ gọi đầu; bình thường 0,1-0,6 s). Luồng Python không thể bị dừn
 treo bắt người dùng chờ hết hạn, giữ luồng OCR sống (bấm Space bị từ chối) và chuyển hẳn sang
 EasyOCR tới hết phiên. Ở tiến trình phụ thì treo -> chụp stack (`sample`) -> kill -> khởi động lại.
 
+Khi macOS chưa có cache, lần gọi đầu phải chờ ANECompilerService biên dịch mô hình cho Neural Engine
+(đo 28-31 s). Kill giữa chừng thì kết quả bị bỏ, lần sau biên dịch lại từ đầu, nên hạn khởi động
+(warmup_timeout_sec) phải dài hơn hẳn mức đó; trong lúc chờ, phím đọc chữ dùng EasyOCR.
+
 Chạy trực tiếp (`python -m src.ocr.vision_worker <fd> <ngôn ngữ> <module:Lớp>`) là phía tiến
 trình con; module này không import Vision ở mức module để dùng được trên mọi nền tảng.
 """
@@ -59,7 +63,7 @@ class VisionWorkerClient:
     """Phía app: một yêu cầu một lúc, có hạn chờ, huỷ được và tự khởi động lại tiến trình."""
 
     def __init__(self, languages: Sequence[str], read_timeout_sec: float = 3.0,
-                 warmup_timeout_sec: float = 30.0, hang_log_dir: Optional[str] = None,
+                 warmup_timeout_sec: float = 120.0, hang_log_dir: Optional[str] = None,
                  max_consecutive_failures: int = 3, reader_spec: str = DEFAULT_READER_SPEC,
                  extra_sys_path: Sequence[str] = ()):
         self.languages = list(languages)
